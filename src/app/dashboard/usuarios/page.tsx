@@ -158,7 +158,7 @@ function UsuariosPage() {
       </div>
 
       {/* Cards de roles */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
         {(Object.entries(ROL_CONFIG) as [Rol, typeof ROL_CONFIG[Rol]][]).map(([rol, cfg]) => (
           <button key={rol} onClick={() => setRolDetalle(rolDetalle === rol ? null : rol)}
             className={`text-left bg-white rounded-lg border border-zinc-200/80 p-4 hover:border-zinc-300 transition-all ${rolDetalle === rol ? 'ring-2 ring-[#0D9488]/40' : ''}`}>

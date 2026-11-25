@@ -96,6 +96,11 @@ button, a, [role="button"] { touch-action: manipulation; }
   /* iPhone hace zoom si el texto del campo es menor a 16px: lo evitamos */
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
   body { overscroll-behavior-y: none; }
+  /* Ventanas emergentes con scroll propio: al llegar al final no arrastran la página de atrás */
+  .fixed [class*="overflow-y-auto"], .fixed[class*="overflow-y-auto"], .fixed [class*="overflow-auto"] { overscroll-behavior: contain; }
+  /* Ventanas emergentes (fondo oscuro + tarjeta al centro): si la tarjeta es más alta que la
+     pantalla, que se pueda bajar dentro de ella hasta los botones (antes quedaban fuera de vista) */
+  .fixed.inset-0.flex > div { max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
 }
 
 @layer components {

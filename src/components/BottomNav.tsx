@@ -4,6 +4,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { useEscribiendo } from '@/hooks/useEscribiendo'
 import { LayoutDashboard, FolderOpen, Plus, FlaskConical, Menu, Package, Home, ClipboardList, ListChecks } from 'lucide-react'
 
 type Rol = 'administrador' | 'gerente' | 'vendedor' | 'repartidor' | 'web'
@@ -34,6 +35,7 @@ ITEMS.vendedor = ITEMS.administrador
 
 export default function BottomNav({ onMas, menuAbierto }: { onMas: () => void; menuAbierto: boolean }) {
   const pathname = usePathname()
+  const escribiendo = useEscribiendo()   // con el teclado abierto la barra se esconde para no tapar el campo
   const [rol, setRol] = useState<Rol>('vendedor')
   useEffect(() => {
     try { const u = JSON.parse(localStorage.getItem('optios_demo_user') || '{}'); if (u.rol) setRol(u.rol) } catch { /* noop */ }
@@ -44,7 +46,7 @@ export default function BottomNav({ onMas, menuAbierto }: { onMas: () => void; m
 
   return (
     <nav
-      className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-zinc-200"
+      className={`lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-zinc-200 transition-transform duration-200 ${escribiendo ? 'translate-y-full' : ''}`}
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       aria-label="Navegación principal"
     >

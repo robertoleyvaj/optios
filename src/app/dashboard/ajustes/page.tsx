@@ -342,10 +342,10 @@ function AjustesPage() {
 
       {/* Tabs */}
       <div className="bg-white rounded-lg border border-zinc-200/80 overflow-hidden">
-        <div className="flex border-b border-zinc-100 px-2 overflow-x-auto">
+        <div className="flex flex-wrap sm:flex-nowrap border-b border-zinc-100 px-2 sm:overflow-x-auto">
           {TABS.map(({ key, label, icon: Icon }) => (
             <button key={key} onClick={() => setTab(key)}
-              className={`flex items-center gap-2 px-5 py-4 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap flex-shrink-0 ${tab === key ? 'border-[#0D9488] text-[#0B0E14]' : 'border-transparent text-zinc-400 hover:text-zinc-600'}`}>
+              className={`flex items-center gap-2 px-3 sm:px-5 py-3 sm:py-4 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap flex-shrink-0 ${tab === key ? 'border-[#0D9488] text-[#0B0E14]' : 'border-transparent text-zinc-400 hover:text-zinc-600'}`}>
               <Icon className="w-4 h-4" /> {label}
             </button>
           ))}

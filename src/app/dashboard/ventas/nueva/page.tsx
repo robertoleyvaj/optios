@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
+import { useEscribiendo } from '@/hooks/useEscribiendo'
 import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { useSession } from '@/hooks/useSession'
@@ -806,6 +807,10 @@ export default function NuevaVentaPage() {
   // ── Monofocal con receta que trae adición: ¿para qué visión es cada par? ──
   // Al laboratorio solo le llega la graduación final (sin adición), nunca el "para qué".
   const [usoMono, setUsoMono] = useState<Record<number, { uso: UsoMonofocal | null; valor: string }>>({})
+
+  // Celular: mientras se escribe (teclado abierto) se esconde la barra fija de abajo,
+  // para que no tape los resultados del buscador ni el campo que se está llenando.
+  const escribiendo = useEscribiendo()
   const esMicaNombre = (n: string) => ['mica', 'monofocal', 'progres', 'bifocal', 'transitions'].some(k => n.toLowerCase().includes(k))
   const paresMonoConAdd: number[] = tieneAdicion(recetaPaciente)
     ? [...new Set(carrito.map(i => i.par))].sort((a, b) => a - b)
@@ -2372,7 +2377,7 @@ ${ticketLogo ? `<img src="${ticketLogo}" class="logo" alt="" />` : ''}
           </div>
         </div>
         {/* Celular: barra fija con total y botones (arriba de la navegación) */}
-        <div className="md:hidden fixed inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-zinc-200 px-4 pt-2.5 pb-2.5"
+        <div className={`md:hidden fixed inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-zinc-200 px-4 pt-2.5 pb-2.5 transition-transform duration-200 ${escribiendo || showModal ? 'translate-y-[200%]' : ''}`}
           style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom))' }}>
           <div className="flex items-center gap-2">
             <div className="min-w-0 mr-auto">

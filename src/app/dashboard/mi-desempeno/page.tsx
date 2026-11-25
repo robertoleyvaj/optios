@@ -305,7 +305,7 @@ export default function MiDesempenoPage() {
       )}
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
         <div className="bg-white rounded-2xl p-5 border border-zinc-200 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <p className="text-sm text-zinc-500">Comisión</p>
@@ -359,7 +359,7 @@ export default function MiDesempenoPage() {
             {esGerente ? 'Progreso global de las sucursales' : 'Tu progreso este mes'}
           </h2>
         </div>
-        <div className="grid grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <div className="w-5 h-5 rounded bg-emerald-50 flex items-center justify-center">
@@ -437,7 +437,7 @@ export default function MiDesempenoPage() {
             {esGerente ? 'Ventas globales de las sucursales' : 'Resumen de ventas'}
           </h2>
         </div>
-        <div className="flex items-center gap-8">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
           <div>
             <p className="text-xs text-zinc-400 mb-1">Ventas del mes</p>
             <p className="text-2xl font-semibold text-zinc-900 tracking-tight">{fmt(ventasMes)}</p>

@@ -7,6 +7,7 @@ import { hoyLocal } from '@/lib/fecha'
 import { textoOjo, graduacionLab, esParMonofocal, tieneAdicion, type UsoMonofocal } from '@/lib/graduacion'
 import { getSucursalActual } from '@/lib/session'
 import React from 'react'
+import { useEscribiendo } from '@/hooks/useEscribiendo'
 import {
   Search, Plus, X, Save, ChevronRight, ChevronLeft,
   User, Phone, FileText, Calendar, MessageCircle,
@@ -695,6 +696,8 @@ function ExpedientesContent() {
     }
     fetchPacientes()
   }, [])
+
+  const escribiendoExp = useEscribiendo()
 
   // Celular: al abrir o cerrar un paciente, empezar arriba (la lista y la ficha comparten el scroll)
   useEffect(() => {
@@ -1702,7 +1705,7 @@ function ExpedientesContent() {
 
       {/* Celular: acciones principales siempre a la mano */}
       {seleccionado && (
-        <div className="md:hidden fixed inset-x-0 z-30 px-4 pb-2 pt-2 bg-gradient-to-t from-[#FAFAFA] via-[#FAFAFA]/95 to-transparent"
+        <div className={`md:hidden fixed inset-x-0 z-30 px-4 pb-2 pt-2 bg-gradient-to-t from-[#FAFAFA] via-[#FAFAFA]/95 to-transparent transition-transform duration-200 ${escribiendoExp ? 'translate-y-[200%]' : ''}`}
           style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom))' }}>
           <div className="flex gap-2">
             <button onClick={() => router.push(`/dashboard/ventas/nueva?pacienteId=${seleccionado.id}`)}

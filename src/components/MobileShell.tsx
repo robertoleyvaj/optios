@@ -13,7 +13,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
       {/* Mobile backdrop */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          className="fixed inset-0 bg-black/50 z-40 lg:hidden touch-none"
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -23,7 +23,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         <Header onMenuClick={() => setSidebarOpen(true)} />
         {/* En celular deja espacio para la barra inferior (+ zona segura del iPhone) */}
-        <main className="flex-1 overflow-auto overscroll-contain px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-6 md:pt-6 lg:pb-6">
+        <main className={`flex-1 ${sidebarOpen ? 'overflow-hidden lg:overflow-y-auto' : 'overflow-y-auto'} overflow-x-hidden lg:overflow-x-auto overscroll-contain px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-6 md:pt-6 lg:pb-6`}>
           {children}
         </main>
       </div>
