@@ -1384,6 +1384,11 @@ function ExpedientesContent() {
                     </>
                   )}
                 </div>
+                {/* Examen nuevo (versión 2) en prueba, junto al de siempre */}
+                <button onClick={() => router.push(`/dashboard/consulta/nueva?pacienteId=${seleccionado.id}`)}
+                  className="hidden md:flex items-center gap-1.5 px-3 py-2 border border-[#0D9488] text-[#0D9488] rounded text-xs font-semibold hover:bg-teal-50 transition-colors">
+                  <Plus className="w-3.5 h-3.5" /> Examen nuevo
+                </button>
                 <button onClick={() => router.push(`/dashboard/expedientes/nuevo?pacienteId=${seleccionado.id}`)}
                   className="hidden md:flex items-center gap-1.5 px-3 py-2 bg-[#0D9488] text-white rounded text-xs font-semibold hover:bg-teal-500 transition-colors">
                   <Plus className="w-3.5 h-3.5" /> Nueva consulta

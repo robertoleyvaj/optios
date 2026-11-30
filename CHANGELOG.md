@@ -2,6 +2,15 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.7.0 (30 nov 2026)
+- **Examen nuevo (en prueba)**, junto al de siempre: botón "Examen nuevo" en el expediente y Expedientes → Consultas en curso.
+  - Alta corta del paciente (edad automática, lada, WhatsApp, aviso de duplicado).
+  - Consulta rápida, completa o receta externa (marcada "Externa").
+  - Anamnesis formal con signos de alarma; rutina general que se adapta a la edad (AV cercana y ADD desde 40) y pruebas extra.
+  - Captura "lo apunto y lo paso al salir" o en el celular con QR sin contraseña (vence a la 1 h 30, guarda sin internet y se ve en vivo en la compu).
+  - Resumen y diagnóstico con alertas, guía para explicar al paciente y Hacer venta.
+  - Requiere correr examen_1_columnas.sql.
+
 ## v2.3.1 (29 oct 2026)
 - Tienda en línea · GON: etiqueta naranja **"Falta examen"** cuando el cliente pagó sin graduación (no mandarlo a hacer hasta tener su examen).
 

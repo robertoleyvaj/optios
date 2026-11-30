@@ -62,7 +62,13 @@ const MENU_CORE: MenuItem[] = [
     ],
   },
   { href: '/dashboard/agenda',      label: 'Agenda',      icon: CalendarDays,    key: 'agenda' },
-  { href: '/dashboard/expedientes', label: 'Expedientes', icon: FolderOpen,      key: 'expedientes' },
+  {
+    href: '/dashboard/expedientes', label: 'Expedientes', icon: FolderOpen,      key: 'expedientes',
+    subItems: [
+      { href: '/dashboard/expedientes', label: 'Pacientes',           icon: FolderOpen },
+      { href: '/dashboard/consulta',    label: 'Consultas en curso',  icon: Clock },
+    ],
+  },
   { href: '/dashboard/laboratorio', label: 'Laboratorio', icon: FlaskConical,    key: 'laboratorio' },
   { href: '/dashboard/caja',          label: 'Caja',          icon: Wallet,          key: 'caja' },
   { href: '/dashboard/pedidos-linea', label: 'Pedidos en línea', icon: Globe,      key: 'pedidos-linea' },
