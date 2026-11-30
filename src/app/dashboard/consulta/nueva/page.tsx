@@ -52,7 +52,6 @@ function ExamenNuevo() {
   const [consultaId, setConsultaId] = useState<string | null>(null)
   const [tipo, setTipo] = useState<Tipo | null>(null)
   const [optometrista, setOptometrista] = useState('')
-  const [equipo, setEquipo] = useState<string[]>([])
   const [anamnesis, setAnamnesis] = useState<Anamnesis>(anamnesisVacia())
   const [pruebas, setPruebas] = useState<PruebasEstado>(pruebasVacias())
   const [anterior, setAnterior] = useState<Anterior | null>(null)
@@ -77,13 +76,10 @@ function ExamenNuevo() {
 
   const edad = calcEdad(paciente?.fecha_nacimiento)
 
-  // ── Equipo (optometristas) ──
+  // ── Optometrista = el usuario con sesión (no se cambia) ──
   useEffect(() => {
     const u = getUsuarioLocal()
     setOptometrista(o => o || u.nombre || '')
-    sb.from('usuarios').select('nombre').eq('activo', true).order('nombre').then(({ data }) => {
-      setEquipo([...new Set((data ?? []).map(x => x.nombre as string).filter(Boolean))])
-    })
   }, [sb])
 
   // ── Receta anterior del paciente ──
@@ -424,28 +420,38 @@ function ExamenNuevo() {
       {paso === 'tipo' && paciente && (
         <div>
           {cab}
-          {anterior && (
-            <div className="mb-4 px-4 py-3 rounded-2xl bg-zinc-50 border border-zinc-200 text-[13px] text-zinc-700">
-              Última receta ({anterior.fecha}): OD {anterior.od.esfera || '—'} {anterior.od.cilindro} {anterior.od.eje && `× ${anterior.od.eje}°`} · OI {anterior.oi.esfera || '—'} {anterior.oi.cilindro} {anterior.oi.eje && `× ${anterior.oi.eje}°`}{anterior.add ? ` · ADD ${anterior.add}` : ''}
-            </div>
-          )}
-          <label className="flex items-center gap-2 mb-4 text-[13px] text-zinc-600">Optometrista
-            <select value={optometrista} onChange={e => setOptometrista(e.target.value)} className="border border-zinc-300 rounded-lg px-2 py-1.5 text-[13px]">
-              {[...new Set([optometrista, ...equipo])].filter(Boolean).map(n => <option key={n}>{n}</option>)}
-            </select>
-          </label>
-          <div className="grid gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 mb-5 text-[12.5px]">
+            <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-100 text-zinc-700"><UserCheck className="w-3.5 h-3.5 text-zinc-500" />Optometrista: <b className="font-semibold">{optometrista || '—'}</b></span>
+            {anterior ? (
+              <span className="px-3 py-1.5 rounded-full bg-zinc-100 text-zinc-700 tabular-nums">Última receta · {anterior.fecha} · OD {anterior.od.esfera || '—'} {anterior.od.cilindro} {anterior.od.eje && `× ${anterior.od.eje}°`} · OI {anterior.oi.esfera || '—'} {anterior.oi.cilindro} {anterior.oi.eje && `× ${anterior.oi.eje}°`}{anterior.add ? ` · ADD ${anterior.add}` : ''}</span>
+            ) : <span className="px-3 py-1.5 rounded-full bg-zinc-100 text-zinc-500">Sin receta anterior</span>}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
             {([
-              ['rapida', Zap, 'Consulta rápida', 'Una sola pantalla: agudeza, graduación nueva y DP. Sin historia ni hábitos.'],
-              ['completa', ClipboardList, 'Consulta completa', 'Anamnesis, pruebas a elegir (rutina general) y diagnóstico.'],
-              ['externa', FileText, 'Receta externa', 'El paciente trae graduación de un oftalmólogo u otra óptica.'],
-            ] as [Tipo, React.ElementType, string, string][]).map(([k, Icon, t, d]) => (
-              <button key={k} onClick={() => elegirTipo(k)} className={`flex items-center gap-4 p-4 rounded-2xl border text-left transition hover:border-[#0D9488] ${k === 'externa' ? 'border-violet-200 bg-violet-50/40' : 'border-zinc-200 bg-white'}`}>
-                <span className={`w-11 h-11 rounded-xl flex items-center justify-center flex-none ${k === 'externa' ? 'bg-violet-100 text-violet-700' : 'bg-teal-50 text-[#0D9488]'}`}><Icon className="w-5 h-5" /></span>
-                <span><span className="block text-[15px] font-semibold text-zinc-900">{t}</span><span className="block text-[13px] text-zinc-500">{d}</span></span>
-              </button>
-            ))}
-            <button onClick={() => router.push(`/dashboard/expedientes?id=${paciente.id}`)} className="flex items-center gap-2 justify-center py-3 text-[13.5px] text-zinc-500"><UserCheck className="w-4 h-4" />Solo registrar paciente</button>
+              ['rapida', Zap, 'Rápida', '≈ 5 min', 'Agudeza, graduación nueva y DP en una sola pantalla.', ['Sin anamnesis', 'Receta anterior precargada']],
+              ['completa', ClipboardList, 'Completa', '≈ 15–20 min', 'Anamnesis, rutina general y pruebas extra, con diagnóstico.', ['Papel o celular', 'Guía para el paciente']],
+              ['externa', FileText, 'Receta externa', '≈ 1 min', 'Graduación de un oftalmólogo u otra óptica.', ['Sin agudeza visual', 'Queda marcada Externa']],
+            ] as [Tipo, React.ElementType, string, string, string, string[]][]).map(([k, Icon, t, min, d, tags]) => {
+              const ext = k === 'externa'
+              return (
+                <button key={k} onClick={() => elegirTipo(k)}
+                  className={`group relative flex flex-col text-left p-5 rounded-2xl border bg-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_30px_-12px_rgba(0,0,0,0.18)] active:translate-y-0 ${ext ? 'border-violet-200 hover:border-violet-400' : 'border-zinc-200 hover:border-[#0D9488]'}`}>
+                  <span className="flex items-center justify-between mb-4">
+                    <span className={`w-11 h-11 rounded-xl flex items-center justify-center ${ext ? 'bg-violet-50 text-violet-700' : 'bg-teal-50 text-[#0D9488]'}`}><Icon className="w-5 h-5" /></span>
+                    <span className="text-[11.5px] text-zinc-400 tabular-nums">{min}</span>
+                  </span>
+                  <span className="text-[16px] font-semibold text-zinc-900">{t}</span>
+                  <span className="text-[13px] text-zinc-500 mt-1 leading-snug flex-1">{d}</span>
+                  <span className="flex flex-wrap gap-1 mt-4">
+                    {tags.map(x => <span key={x} className={`text-[11px] px-2 py-0.5 rounded-full ${ext ? 'bg-violet-50 text-violet-700' : 'bg-zinc-100 text-zinc-600'}`}>{x}</span>)}
+                  </span>
+                  <span className={`mt-4 text-[13px] font-semibold ${ext ? 'text-violet-700' : 'text-[#0D9488]'} opacity-70 group-hover:opacity-100 transition-opacity`}>Empezar →</span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="mt-2">
+            <button onClick={() => router.push(`/dashboard/expedientes?id=${paciente.id}`)} className="w-full flex items-center gap-2 justify-center py-3 text-[13.5px] text-zinc-500 hover:text-zinc-800"><UserCheck className="w-4 h-4" />Solo registrar paciente</button>
           </div>
         </div>
       )}

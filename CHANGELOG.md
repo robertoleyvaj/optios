@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.7.2 (30 nov 2026)
+- Examen nuevo: el optometrista es siempre el usuario que inicia la consulta (ya no se puede cambiar). Tarjetas de Rápida / Completa / Receta externa rediseñadas.
+
 ## v2.7.1 (30 nov 2026)
 - Nueva venta: en pantallas bajitas el botón **Finalizar venta** quedaba fuera de la pantalla (sobre todo con el recuadro de "¿para qué visión es?"). Ahora la ventana de pago se puede bajar y los botones quedan siempre a la vista. Arriba de los botones dice qué falta si no deja finalizar.
 
