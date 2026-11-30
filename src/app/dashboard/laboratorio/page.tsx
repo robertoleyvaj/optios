@@ -1562,7 +1562,7 @@ export default function LaboratorioPage() {
           od:  fmtOjo(r.od_esfera, r.od_cilindro, r.od_eje),
           oi:  fmtOjo(r.oi_esfera, r.oi_cilindro, r.oi_eje),
           add: r.od_add || '',
-          dp:  (r.dp_od || r.dp_oi) ? `${r.dp_od ?? ''}/${r.dp_oi ?? ''}` : '',
+          dp:  r.dp_oi ? `${r.dp_od ?? ''}/${r.dp_oi}` : (r.dp_od ?? ''),   // DP total: 60, no 60/
         }))
       }
     }

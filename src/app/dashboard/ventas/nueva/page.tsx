@@ -1212,7 +1212,7 @@ export default function NuevaVentaPage() {
             od:               recetaPaciente ? textoOjo(gradPar(par).od.esf, gradPar(par).od.cil, gradPar(par).od.eje) : odTexto,
             oi:               recetaPaciente ? textoOjo(gradPar(par).oi.esf, gradPar(par).oi.cil, gradPar(par).oi.eje) : oiTexto,
             add_graduacion:   gradPar(par).add,
-            dp:               recetaPaciente ? `${recetaPaciente.dp_od}/${recetaPaciente.dp_oi}` : '',
+            dp:               recetaPaciente ? (recetaPaciente.dp_oi ? `${recetaPaciente.dp_od}/${recetaPaciente.dp_oi}` : (recetaPaciente.dp_od || '')) : '',   // DP total: 60, no 60/
             tipo_mica:        micasPar,
             tratamiento:      filtrosPar,
             armazon:             armazonPar ? 'comprado' : 'propio',
@@ -1587,7 +1587,7 @@ ${ticketLogo ? `<img src="${ticketLogo}" class="logo" alt="" />` : ''}
       <td class="val">${g.oi.eje ? g.oi.eje + '°' : '—'}</td>
       <td class="val">${g.add ? (recetaPaciente?.oi_add || g.add) : '—'}</td>
     </tr>
-    <tr><td class="lbl">D.P.</td><td class="val" colspan="4">${recetaPaciente?.dp_od ? recetaPaciente.dp_od + ' / ' + recetaPaciente.dp_oi + ' mm' : '—'}</td></tr>
+    <tr><td class="lbl">D.P.</td><td class="val" colspan="4">${recetaPaciente?.dp_od ? (recetaPaciente.dp_oi ? recetaPaciente.dp_od + ' / ' + recetaPaciente.dp_oi + ' mm' : recetaPaciente.dp_od + ' mm (total)') : '—'}</td></tr>
   </tbody>
 </table>
 <hr class="sep">

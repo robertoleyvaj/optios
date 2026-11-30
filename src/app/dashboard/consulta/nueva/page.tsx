@@ -329,7 +329,7 @@ function ExamenNuevo() {
         lens_od: lenso.od ? ojoRx(lenso.od as Ojo, String(lenso.add ?? '')) : null,
         lens_oi: lenso.oi ? ojoRx(lenso.oi as Ojo, String(lenso.add ?? '')) : null,
         auto_od: auto.od ? ojoRx(auto.od as Ojo) : null, auto_oi: auto.oi ? ojoRx(auto.oi as Ojo) : null,
-        rx_od: ojoRx(rx.od, rx.add), rx_oi: ojoRx(rx.oi, rx.add), rx_dp_od: rx.dp_od, rx_dp_oi: rx.dp_oi,
+        rx_od: ojoRx(rx.od, rx.add), rx_oi: ojoRx(rx.oi, rx.add), rx_dp_od: rx.dp_od || rx.dp_total, rx_dp_oi: rx.dp_oi,
         diagnosticos: cierre.diagnosticos, observaciones_clinicas: anamnesis.observaciones,
         rec_clinicas: cierre.seguimientos.length ? [`Seguimiento: ${cierre.seguimientos.map(m => m === 1 ? '1 mes' : `${m} meses`).join(', ')}`] : [],
         estado: 'completada', paso_actual: 9, etapa: 'terminada', token_consultorio: null, token_expira: null,
@@ -340,7 +340,7 @@ function ExamenNuevo() {
         consulta_id: consultaId, paciente_id: paciente.id,
         od_esfera: rx.od.esfera, od_cilindro: rx.od.cilindro, od_eje: rx.od.eje, od_add: rx.add,
         oi_esfera: rx.oi.esfera, oi_cilindro: rx.oi.cilindro, oi_eje: rx.oi.eje, oi_add: rx.add,
-        dp_od: rx.dp_od, dp_oi: rx.dp_oi, dp: rx.dp_total,
+        dp_od: rx.dp_od || rx.dp_total, dp_oi: rx.dp_oi, dp: rx.dp_total,   // total: 60 en dp_od y dp_oi vacío (igual que la web)
         tipo: cierre.tipoReceta, optometrista: tipo === 'externa' ? externa.nombre : optometrista,
         observaciones: cierre.observaciones.toUpperCase(), diagnostico: cierre.diagnosticos.join(', '),
         origen: tipo === 'externa' ? 'externa' : 'propia',

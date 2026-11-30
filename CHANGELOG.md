@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.8.1 (30 nov 2026)
+- DP total (ej. 60) ya no se parte en 30/30: en la receta, la orden de laboratorio, la etiqueta y la hoja del paciente sale "60". Por ojo solo cuando se capturó por ojo (pupilómetro).
+
 ## v2.8.0 (30 nov 2026)
 - **El examen nuevo es el oficial.** "Nuevo paciente", "Nueva consulta" (expediente e Inicio) abren el examen nuevo. Editar una consulta nueva abre el examen nuevo; las consultas viejas se siguen editando con el examen anterior, que queda de respaldo en /dashboard/expedientes/nuevo.
 

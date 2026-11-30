@@ -100,10 +100,11 @@ export function rxFinalDe(p: PruebasEstado): RxFinal {
   const usarSubj = p.estado.subj === 'realizada' || !!(subj.od || subj.oi)
   const src = usarSubj ? subj : auto
   const dp = d.dp || {}
-  let dpOd = String(dp.od ?? ''), dpOi = String(dp.oi ?? '')
+  // DP total (60) se queda como total: NO se parte en 30/30. Por ojo solo si se capturó por ojo.
+  const porOjo = dp.modo === 'ojo'
+  const dpOd = porOjo ? String(dp.od ?? '') : '', dpOi = porOjo ? String(dp.oi ?? '') : ''
   const tot = num(dp.total)
-  if (dp.modo !== 'ojo' && tot) { dpOd = (tot / 2).toFixed(1); dpOi = (tot / 2).toFixed(1) }
-  const totalTxt = dp.modo === 'ojo' ? ((num(dpOd) ?? 0) + (num(dpOi) ?? 0) || '').toString() : (tot ? String(tot) : '')
+  const totalTxt = porOjo ? ((num(dpOd) ?? 0) + (num(dpOi) ?? 0) || '').toString() : (tot ? String(tot) : '')
   return {
     od: ojoDe(src.od), oi: ojoDe(src.oi),
     add: String(subj.add || (d.add || {}).add || ''),

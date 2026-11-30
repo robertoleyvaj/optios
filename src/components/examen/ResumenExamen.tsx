@@ -57,8 +57,10 @@ export function ResumenExamen({ rx, setRx, res, cierre, setCierre, anterior, pru
             <TablaRx d={{ od: rx.od, oi: rx.oi }} onChange={d => setRx({ ...rx, od: d.od as Ojo, oi: d.oi as Ojo })} modo="teclado" cilPos={cilPos} />
             <div className="grid grid-cols-3 gap-2 max-w-md">
               <label className="text-[11.5px] text-zinc-500">ADD<CampoGrad modo="teclado" tipo="add" valor={rx.add} onChange={v => setRx({ ...rx, add: v })} titulo="ADD" /></label>
-              <label className="text-[11.5px] text-zinc-500">DP OD<CampoGrad modo="teclado" tipo="dpojo" valor={rx.dp_od} onChange={v => setRx({ ...rx, dp_od: v })} titulo="DP OD" /></label>
-              <label className="text-[11.5px] text-zinc-500">DP OI<CampoGrad modo="teclado" tipo="dpojo" valor={rx.dp_oi} onChange={v => setRx({ ...rx, dp_oi: v })} titulo="DP OI" /></label>
+              {rx.dp_od || rx.dp_oi ? <>
+                <label className="text-[11.5px] text-zinc-500">DP OD<CampoGrad modo="teclado" tipo="dpojo" valor={rx.dp_od} onChange={v => setRx({ ...rx, dp_od: v })} titulo="DP OD" /></label>
+                <label className="text-[11.5px] text-zinc-500">DP OI<CampoGrad modo="teclado" tipo="dpojo" valor={rx.dp_oi} onChange={v => setRx({ ...rx, dp_oi: v })} titulo="DP OI" /></label>
+              </> : <label className="text-[11.5px] text-zinc-500">DP total<CampoGrad modo="teclado" tipo="dp" valor={rx.dp_total} onChange={v => setRx({ ...rx, dp_total: v })} titulo="DP total" /></label>}
             </div>
           </div>
         ) : (
@@ -72,7 +74,7 @@ export function ResumenExamen({ rx, setRx, res, cierre, setCierre, anterior, pru
                     {celda(l, 'esfera')}{celda(l, 'cilindro')}{celda(l, 'eje')}
                     <td className="text-center tabular-nums">{rx.add || '—'}</td>
                     <td className="text-center">{avTexto(l === 'od' ? rx.av_od : rx.av_oi, unidadAV)}</td>
-                    <td className="text-center tabular-nums">{(l === 'od' ? rx.dp_od : rx.dp_oi) || '—'}</td>
+                    <td className="text-center tabular-nums">{rx.dp_od || rx.dp_oi ? ((l === 'od' ? rx.dp_od : rx.dp_oi) || '—') : (l === 'od' ? (rx.dp_total ? `${rx.dp_total} total` : '—') : '')}</td>
                   </tr>
                 ))}
               </tbody>

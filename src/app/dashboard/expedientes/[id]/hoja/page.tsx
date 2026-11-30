@@ -188,7 +188,7 @@ export default function HojaPage() {
   const compartirWhatsApp = () => {
     if (!paciente || !receta) return
     const diags = (consulta?.diagnosticos ?? []).join(', ') || receta.diagnostico
-    const texto = `*Resumen de tu consulta — Grupo Óptico del Noroeste*\n\n👤 ${paciente.nombre} ${paciente.apellido}\n📅 ${formatFecha(receta.fecha)}\n\n*Diagnóstico:* ${diags}\n\n*Prescripción (${receta.tipo}):*\nOD: ${receta.od_esfera} / ${receta.od_cilindro} / ${receta.od_eje}°${receta.od_add ? ` ADD ${receta.od_add}` : ''}\nOI: ${receta.oi_esfera} / ${receta.oi_cilindro} / ${receta.oi_eje}°${receta.oi_add ? ` ADD ${receta.oi_add}` : ''}${receta.dp_od ? `\nD.P.: ${receta.dp_od} mm / ${receta.dp_oi} mm` : ''}\n\n_Atendido por ${nombreCorto(consulta?.atendido_por || receta.optometrista)} — Grupo Óptico del Noroeste_`
+    const texto = `*Resumen de tu consulta — Grupo Óptico del Noroeste*\n\n👤 ${paciente.nombre} ${paciente.apellido}\n📅 ${formatFecha(receta.fecha)}\n\n*Diagnóstico:* ${diags}\n\n*Prescripción (${receta.tipo}):*\nOD: ${receta.od_esfera} / ${receta.od_cilindro} / ${receta.od_eje}°${receta.od_add ? ` ADD ${receta.od_add}` : ''}\nOI: ${receta.oi_esfera} / ${receta.oi_cilindro} / ${receta.oi_eje}°${receta.oi_add ? ` ADD ${receta.oi_add}` : ''}${receta.dp_od ? (receta.dp_oi ? `\nD.P.: ${receta.dp_od} mm / ${receta.dp_oi} mm` : `\nD.P.: ${receta.dp_od} mm`) : ''}\n\n_Atendido por ${nombreCorto(consulta?.atendido_por || receta.optometrista)} — Grupo Óptico del Noroeste_`
     const wa = paciente.whatsapp?.replace(/\D/g, '') || paciente.telefono?.replace(/\D/g, '')
     window.open(`https://wa.me/${wa ? wa : ''}?text=${encodeURIComponent(texto)}`, '_blank')
   }
@@ -308,7 +308,7 @@ export default function HojaPage() {
                 </tbody>
               </table>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 1, marginTop: 8, background: '#E2E8F0', borderRadius: 10, overflow: 'hidden' }}>
-                <DPBox label="D.P. OD" value={receta.dp_od ? `${receta.dp_od} mm` : '—'} />
+                <DPBox label={receta.dp_od && !receta.dp_oi ? 'D.P. total' : 'D.P. OD'} value={receta.dp_od ? `${receta.dp_od} mm` : '—'} />
                 <DPBox label="D.P. OI" value={receta.dp_oi ? `${receta.dp_oi} mm` : '—'} />
                 <DPBox label="Tipo de lente" value={receta.tipo || '—'} big />
               </div>
