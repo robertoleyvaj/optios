@@ -75,7 +75,7 @@ export const PRUEBAS: Prueba[] = [
 
 export const PRUEBA: Record<string, Prueba> = Object.fromEntries(PRUEBAS.map(p => [p.id, p]))
 
-// Rutina general de GON. AV cercana y adición solo desde los 40 años.
+// Rutina general de GON. AV cercana solo desde los 40 años (la adición va dentro de la subjetiva).
 export const RUTINA_BASE = ['av', 'lenso', 'auto', 'subj', 'dom', 'pup', 'dp']
 export const EDAD_PRESBICIA = 40
 
@@ -83,7 +83,6 @@ export function rutinaPorEdad(edad: number | null): string[] {
   const r = [...RUTINA_BASE]
   if (edad != null && edad >= EDAD_PRESBICIA) {
     r.splice(r.indexOf('av') + 1, 0, 'avc')
-    r.splice(r.indexOf('subj') + 1, 0, 'add')
   }
   return r
 }

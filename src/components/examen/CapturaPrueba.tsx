@@ -1,6 +1,7 @@
 'use client'
 // Captura de cada prueba. La misma pieza sirve en el celular (modo 'rueda', una prueba por pantalla)
 // y en la compu (modo 'teclado', todas en una sola pantalla).
+import { useState } from 'react'
 import { CampoGrad, type ModoCampo } from './CampoGrad'
 import { PRUEBA } from '@/lib/examen/catalogo'
 import { AV_DENOM, avTexto, num, addSugerida, mmADioptrias, fmtD, type UnidadAV } from '@/lib/examen/calculos'
@@ -50,7 +51,12 @@ function Chips({ opciones, valor, onChange }: { opciones: string[]; valor: strin
 export function TablaRx({ d, onChange, modo, cilPos, conAV, unidadAV }: {
   d: D; onChange: (d: D) => void; modo: ModoCampo; cilPos: boolean; conAV?: boolean; unidadAV?: UnidadAV
 }) {
-  const set = (lado: 'od' | 'oi', k: keyof OjoD, v: string) => onChange({ ...d, [lado]: { ...ojo(d[lado]), [k]: v } })
+  const set = (lado: 'od' | 'oi', k: keyof OjoD, v: string) => {
+    const o = { ...ojo(d[lado]), [k]: v }
+    if (k === 'cilindro' && !num(v)) o.eje = ''          // sin cilindro no hay eje
+    onChange({ ...d, [lado]: o })
+  }
+  const sinCil = (lado: 'od' | 'oi') => !num(ojo(d[lado]).cilindro)
   const cols = conAV && modo === 'teclado' ? 'grid-cols-[30px_1fr_1fr_1fr_1fr]' : 'grid-cols-[30px_1fr_1fr_1fr]'
   return (
     <div>
@@ -62,7 +68,9 @@ export function TablaRx({ d, onChange, modo, cilPos, conAV, unidadAV }: {
           <b className="text-sm text-zinc-800">{l.toUpperCase()}</b>
           <CampoGrad modo={modo} tipo="esf" valor={s(ojo(d[l]).esfera)} onChange={v => set(l, 'esfera', v)} titulo={`${l.toUpperCase()} · Esfera`} />
           <CampoGrad modo={modo} tipo="cil" cilPos={cilPos} valor={s(ojo(d[l]).cilindro)} onChange={v => set(l, 'cilindro', v)} titulo={`${l.toUpperCase()} · Cilindro`} />
-          <CampoGrad modo={modo} tipo="eje" valor={s(ojo(d[l]).eje)} onChange={v => set(l, 'eje', v)} titulo={`${l.toUpperCase()} · Eje`} />
+          {sinCil(l)
+            ? <span className={`w-full text-center text-zinc-300 ${modo === 'rueda' ? 'py-4 text-[17px] rounded-2xl bg-zinc-50' : 'py-2 text-sm rounded-lg border border-dashed border-zinc-200'}`} title="Sin cilindro no lleva eje">—</span>
+            : <CampoGrad modo={modo} tipo="eje" valor={s(ojo(d[l]).eje)} onChange={v => set(l, 'eje', v)} titulo={`${l.toUpperCase()} · Eje`} />}
           {conAV && modo === 'teclado' && (
             <select value={s(d[`av_${l}`])} onChange={e => onChange({ ...d, [`av_${l}`]: e.target.value })}
               className="w-full px-1 py-2 text-sm border border-zinc-300 rounded-lg bg-white">
@@ -82,38 +90,49 @@ function SelAV({ valor, onChange, unidad, modo }: { valor: string; onChange: (v:
     <select value={valor} onChange={e => onChange(e.target.value)} className="w-full px-1 py-2 text-sm border border-zinc-300 rounded-lg bg-white">
       <option value="">—</option>
       {AV_DENOM.map(x => <option key={x} value={`20/${x}`}>{avTexto(`20/${x}`, unidad)}</option>)}
-      <option value="CD">Cuenta dedos</option><option value="MM">Mov. de manos</option><option value="PL">Percibe luz</option>
     </select>
   )
   return null
 }
 
-function AVCelular({ d, onChange, unidad, conLentes, ojos }: { d: D; onChange: (d: D) => void; unidad: UnidadAV; conLentes: boolean; ojos: ('od' | 'oi' | 'ao')[] }) {
+const NOMBRE_OJO: Record<string, string> = { od: 'Ojo derecho', oi: 'Ojo izquierdo', ao: 'Ambos ojos' }
+
+function AVCelular({ d, onChange, unidad, conLentes, ojos, distancia }: { d: D; onChange: (d: D) => void; unidad: UnidadAV; conLentes: boolean; ojos: ('od' | 'oi' | 'ao')[]; distancia: string }) {
   const grupo = conLentes ? 'cc' : 'sc'
   const g = (d[grupo] as D) || {}
   const actual = (s(d._ojo) || 'od') as 'od' | 'oi' | 'ao'
+  const [recien, setRecien] = useState<string | null>(null)
   const tocar = (v: string) => {
-    const sig = actual === 'od' ? 'oi' : actual === 'oi' && ojos.includes('ao') ? 'ao' : actual
-    onChange({ ...d, [grupo]: { ...g, [actual]: v }, _ojo: sig })
+    onChange({ ...d, [grupo]: { ...g, [actual]: v } })
+    setRecien(actual)
+    // Pausa corta para que se vea qué se marcó antes de pasar al otro ojo
+    const sig = actual === 'od' ? 'oi' : actual === 'oi' && ojos.includes('ao') ? 'ao' : null
+    if (sig) setTimeout(() => { onChange({ ...d, [grupo]: { ...g, [actual]: v }, _ojo: sig }); setRecien(null) }, 550)
+    else setTimeout(() => setRecien(null), 550)
   }
   return (
-    <div className="space-y-2.5">
-      <Seg grande opciones={ojos.map(o => [o, o.toUpperCase()] as [string, string])} valor={actual} onChange={v => onChange({ ...d, _ojo: v })} />
+    <div className="space-y-3">
+      {/* Qué se está midiendo, bien grande */}
+      <div className={`rounded-2xl px-4 py-3 transition-colors ${actual === 'od' ? 'bg-sky-50 ring-1 ring-sky-200' : actual === 'oi' ? 'bg-amber-50 ring-1 ring-amber-200' : 'bg-teal-50 ring-1 ring-teal-200'}`}>
+        <p className="text-[12px] uppercase tracking-wider text-zinc-500">{distancia} · {conLentes ? 'Con sus lentes' : 'Sin lentes'}</p>
+        <p className={`text-[22px] font-semibold leading-tight ${actual === 'od' ? 'text-sky-800' : actual === 'oi' ? 'text-amber-800' : 'text-teal-800'}`}>{NOMBRE_OJO[actual]} <span className="text-[15px] font-medium opacity-60">({actual.toUpperCase()})</span></p>
+      </div>
       <div className="grid grid-cols-3 gap-1.5">
         {AV_DENOM.map(x => {
           const v = `20/${x}`
+          const on = s(g[actual]) === v
           return <button key={x} type="button" onClick={() => tocar(v)}
-            className={`py-3 rounded-xl text-[15px] tabular-nums active:scale-95 transition ${s(g[actual]) === v ? 'bg-[#0D9488] text-white font-semibold' : 'bg-zinc-100 text-zinc-800'}`}>{avTexto(v, unidad)}</button>
+            className={`py-3.5 rounded-xl text-[16px] tabular-nums active:scale-95 transition ${on ? 'bg-[#0B0E14] text-white font-semibold' : 'bg-zinc-100 text-zinc-800'}`}>{avTexto(v, unidad)}</button>
         })}
       </div>
-      <div className="flex gap-1.5">
-        {[['CD', 'Cuenta dedos'], ['MM', 'Mov. manos'], ['PL', 'Percibe luz']].map(([k, t]) => (
-          <button key={k} type="button" onClick={() => tocar(k)}
-            className={`flex-1 py-2 rounded-xl text-[12.5px] ${s(g[actual]) === k ? 'bg-[#0D9488] text-white font-semibold' : 'bg-zinc-100 text-zinc-600'}`}>{t}</button>
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${ojos.length}, 1fr)` }}>
+        {ojos.map(o => (
+          <button key={o} type="button" onClick={() => onChange({ ...d, _ojo: o })}
+            className={`rounded-xl py-2 text-center transition ${actual === o ? 'bg-white ring-2 ring-[#0B0E14]' : 'bg-zinc-100'} ${recien === o ? 'scale-105' : ''}`}>
+            <span className="block text-[11.5px] text-zinc-500">{o.toUpperCase()}</span>
+            <b className="block text-[16px] text-zinc-900 font-semibold tabular-nums">{avTexto(s(g[o]), unidad)}</b>
+          </button>
         ))}
-      </div>
-      <div className="grid gap-1.5 text-[12px]" style={{ gridTemplateColumns: `repeat(${ojos.length}, 1fr)` }}>
-        {ojos.map(o => <div key={o} className="bg-zinc-100 rounded-xl py-1.5 text-center text-zinc-500">{o.toUpperCase()}<b className="block text-[15px] text-zinc-900 font-semibold tabular-nums">{avTexto(s(g[o]), unidad)}</b></div>)}
       </div>
     </div>
   )
@@ -133,7 +152,7 @@ export function CapturaPrueba({ id, datos, onChange, modo, ctx }: {
       if (cel) return (
         <div className="space-y-2.5">
           <Seg grande opciones={[['sc', 'Sin lentes'], ['cc', 'Con sus lentes']]} valor={(s(d._grupo) || 'sc') as 'sc' | 'cc'} onChange={v => onChange({ ...d, _grupo: v, _ojo: 'od' })} />
-          <AVCelular d={d} onChange={onChange} unidad={ctx.unidadAV} conLentes={s(d._grupo) === 'cc'} ojos={['od', 'oi', 'ao']} />
+          <AVCelular d={d} onChange={onChange} unidad={ctx.unidadAV} conLentes={s(d._grupo) === 'cc'} ojos={['od', 'oi', 'ao']} distancia="Lejos" />
         </div>
       )
       return (
@@ -153,7 +172,7 @@ export function CapturaPrueba({ id, datos, onChange, modo, ctx }: {
     }
 
     case 'avc': {
-      if (cel) return <AVCelular d={d} onChange={onChange} unidad={ctx.unidadAV} conLentes={false} ojos={['od', 'oi', 'ao']} />
+      if (cel) return <AVCelular d={d} onChange={onChange} unidad={ctx.unidadAV} conLentes={false} ojos={['od', 'oi', 'ao']} distancia="Cerca" />
       return (
         <div className="grid grid-cols-3 gap-1.5">
           {(['od', 'oi', 'ao'] as const).map(o => (
@@ -209,17 +228,19 @@ export function CapturaPrueba({ id, datos, onChange, modo, ctx }: {
       const vacio = !ojo(d.od).esfera && !ojo(d.oi).esfera
       const a = ctx.auto || {}
       const puedeCargar = vacio && (ojo(a.od).esfera || ojo(a.oi).esfera)
+      const sug = addSugerida(ctx.edad)
+      const atajo = 'flex-1 py-2.5 rounded-xl border border-zinc-300 bg-white text-[13.5px] font-medium text-zinc-800 active:scale-[.97] transition'
       return (
         <div className="space-y-3">
           {puedeCargar && (
             <button type="button" onClick={() => onChange({ ...d, od: { ...ojo(a.od) }, oi: { ...ojo(a.oi) } })}
-              className="w-full py-2.5 rounded-xl border border-dashed border-teal-300 text-[#0D9488] text-[13.5px] font-medium">Usar lo del autorrefractómetro</button>
+              className="w-full py-3 rounded-xl bg-teal-50 text-[#0D9488] text-[14px] font-semibold ring-1 ring-teal-200">Usar lo del autorrefractómetro</button>
           )}
-          <TablaRx d={d} onChange={onChange} modo={modo} cilPos={ctx.cilPos} conAV unidadAV={ctx.unidadAV} />
-          <div className="flex flex-wrap gap-1.5">
-            <button type="button" onClick={() => onChange({ ...d, oi: { ...ojo(d.od) } })} className="px-3 py-1.5 rounded-full bg-zinc-100 text-[13px] text-zinc-700">Copiar OD → OI</button>
-            <button type="button" onClick={() => onChange({ ...d, od: { ...ojo(d.od), cilindro: '', eje: '' }, oi: { ...ojo(d.oi), cilindro: '', eje: '' } })} className="px-3 py-1.5 rounded-full bg-zinc-100 text-[13px] text-zinc-700">Sin cilindro</button>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => onChange({ ...d, oi: { ...ojo(d.od) } })} className={atajo}>Copiar OD → OI</button>
+            <button type="button" onClick={() => onChange({ ...d, od: { ...ojo(d.od), cilindro: '', eje: '' }, oi: { ...ojo(d.oi), cilindro: '', eje: '' } })} className={atajo}>Sin cilindro</button>
           </div>
+          <TablaRx d={d} onChange={onChange} modo={modo} cilPos={ctx.cilPos} conAV unidadAV={ctx.unidadAV} />
           {cel && (
             <div>
               <p className={lbl}>AV con esta graduación</p>
@@ -234,6 +255,16 @@ export function CapturaPrueba({ id, datos, onChange, modo, ctx }: {
               </div>
             </div>
           )}
+          <div>
+            <p className={lbl}>Adición (ADD)</p>
+            <div className="flex items-center gap-2">
+              <div className={cel ? 'w-32' : 'w-28'}><CampoGrad modo={modo} tipo="add" valor={s(d.add)} onChange={v => onChange({ ...d, add: v })} titulo="Adición" /></div>
+              {sug != null && s(d.add) !== fmtD(sug) && (
+                <button type="button" onClick={() => onChange({ ...d, add: fmtD(sug) })} className="text-[13px] text-[#0D9488] font-medium">Sugerida por edad: {fmtD(sug)} · usar</button>
+              )}
+              {s(d.add) && <button type="button" onClick={() => onChange({ ...d, add: '' })} className="text-[12.5px] text-zinc-400 ml-auto">Quitar</button>}
+            </div>
+          </div>
         </div>
       )
     }

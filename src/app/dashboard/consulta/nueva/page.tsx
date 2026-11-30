@@ -22,7 +22,7 @@ import { ElegirPruebas, AgregarPrueba } from '@/components/examen/ElegirPruebas'
 import { CapturaPrueba, TablaRx } from '@/components/examen/CapturaPrueba'
 import { CampoGrad } from '@/components/examen/CampoGrad'
 import { ResumenExamen, type CierreResumen } from '@/components/examen/ResumenExamen'
-import { Zap, ClipboardList, FileText, UserCheck, Pencil, Smartphone, Plus, Check, CloudCheck, Loader2, WifiOff, ArrowLeft } from 'lucide-react'
+import { Zap, ClipboardList, FileText, UserCheck, ChevronRight, Plus, Check, CloudCheck, Loader2, WifiOff, ArrowLeft } from 'lucide-react'
 
 type Paso = 'cargando' | 'alta' | 'tipo' | 'anamnesis' | 'pruebas' | 'consultorio' | 'captura' | 'rapida' | 'externa' | 'resumen'
 type Tipo = 'rapida' | 'completa' | 'externa'
@@ -31,7 +31,7 @@ type Anterior = { fecha: string; od: Ojo; oi: Ojo; add: string }
 type Externa = { quien: string; nombre: string; fecha: string }
 type Guardado = 'ok' | 'guardando' | 'error'
 
-const cierreVacio = (): CierreResumen => ({ diagnosticos: [], tipoReceta: 'Lejos', revisionMeses: 12, observaciones: '' })
+const cierreVacio = (): CierreResumen => ({ diagnosticos: [], tipoReceta: 'Lejos', revisionMeses: 12, seguimientos: [1, 3, 12], observaciones: '' })
 const tieneDatos = (d: Record<string, unknown>) => Object.keys(d).some(k => !k.startsWith('_') && d[k] !== '' && d[k] != null)
 
 function leerPref<T extends string>(k: string, def: T): T {
@@ -180,12 +180,12 @@ function ExamenNuevo() {
       const id = consultaId ?? await crearConsulta('completa', 'anamnesis')
       if (id) setPaso('anamnesis')
     } else if (t === 'rapida') {
-      const p = pruebasVacias(edad != null && edad >= 40 ? ['av', 'subj', 'add', 'dp'] : ['av', 'subj', 'dp'])
+      const p = pruebasVacias(['av', 'subj', 'dp'])   // la adición va dentro de la graduación
       setPruebas(p)
       const id = consultaId ?? await crearConsulta('rapida', 'pruebas', { pruebas: p })
       if (id) setPaso('rapida')
     } else {
-      const p = pruebasVacias(['subj', 'add', 'dp'])
+      const p = pruebasVacias(['subj', 'dp'])
       setPruebas(p)
       const id = consultaId ?? await crearConsulta('externa', 'pruebas', { pruebas: p })
       if (id) setPaso('externa')
@@ -330,6 +330,7 @@ function ExamenNuevo() {
         auto_od: auto.od ? ojoRx(auto.od as Ojo) : null, auto_oi: auto.oi ? ojoRx(auto.oi as Ojo) : null,
         rx_od: ojoRx(rx.od, rx.add), rx_oi: ojoRx(rx.oi, rx.add), rx_dp_od: rx.dp_od, rx_dp_oi: rx.dp_oi,
         diagnosticos: cierre.diagnosticos, observaciones_clinicas: anamnesis.observaciones,
+        rec_clinicas: cierre.seguimientos.length ? [`Seguimiento: ${cierre.seguimientos.map(m => m === 1 ? '1 mes' : `${m} meses`).join(', ')}`] : [],
         estado: 'completada', paso_actual: 9, etapa: 'terminada', token_consultorio: null, token_expira: null,
       })
       if (!ok) throw new Error('No se pudo guardar la consulta')
@@ -477,19 +478,22 @@ function ExamenNuevo() {
           <button aria-label="Cerrar" onClick={() => setElegirCaptura(false)} className="absolute inset-0 bg-black/35" />
           <div className="relative w-full sm:max-w-xl bg-white rounded-t-3xl sm:rounded-2xl p-5">
             <p className="text-[12.5px] text-zinc-500">{paciente?.nombre} · {pruebas.orden.filter(id => pruebas.estado[id] !== 'omitida').length} pruebas · {optometrista}</p>
-            <h2 className="text-lg font-semibold mb-4">¿Cómo vas a capturar las pruebas?</h2>
-            <div className="grid sm:grid-cols-2 gap-3">
-              <button onClick={empezarPapel} className="text-left p-4 rounded-2xl border border-zinc-300 hover:border-[#0D9488]">
-                <span className="w-10 h-10 rounded-xl bg-teal-50 text-[#0D9488] flex items-center justify-center mb-2"><Pencil className="w-5 h-5" /></span>
-                <span className="block text-[15px] font-semibold">Lo apunto y lo paso al salir</span>
-                <span className="block text-[13px] text-zinc-500 mt-1">Al salir del consultorio lo capturas aquí, en una sola pantalla.</span>
-              </button>
-              <button onClick={empezarCelular} className="text-left p-4 rounded-2xl border border-teal-300 bg-teal-50/30 hover:border-[#0D9488]">
-                <span className="w-10 h-10 rounded-xl bg-teal-50 text-[#0D9488] flex items-center justify-center mb-2"><Smartphone className="w-5 h-5" /></span>
-                <span className="block text-[15px] font-semibold">Lo capturo en mi celular</span>
-                <span className="block text-[13px] text-zinc-500 mt-1">Te sale un QR. Se abre esta consulta sin usuario ni contraseña y todo aparece aquí al momento.</span>
-              </button>
+            <h2 className="text-[19px] font-semibold tracking-tight mb-4">¿Dónde vas a capturar las pruebas?</h2>
+            <div className="rounded-2xl border border-zinc-200 divide-y divide-zinc-200 overflow-hidden">
+              {([
+                [empezarPapel, 'En la computadora, al salir', 'Apuntas en el consultorio y aquí lo pasas en una sola pantalla.'],
+                [empezarCelular, 'En mi celular', 'Escaneas un código y se abre esta consulta, sin usuario ni contraseña. Todo aparece aquí al momento.'],
+              ] as [() => void, string, string][]).map(([fn, t, d]) => (
+                <button key={t} onClick={fn} className="group w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-zinc-50 transition-colors">
+                  <span className="flex-1">
+                    <span className="block text-[16px] font-semibold text-zinc-900">{t}</span>
+                    <span className="block text-[13px] text-zinc-500 mt-0.5 leading-snug">{d}</span>
+                  </span>
+                  <ChevronRight className="w-5 h-5 text-zinc-300 group-hover:text-zinc-700 group-hover:translate-x-0.5 transition" />
+                </button>
+              ))}
             </div>
+            <button onClick={() => setElegirCaptura(false)} className="w-full mt-3 py-2 text-[13px] text-zinc-500">Cancelar</button>
           </div>
         </div>
       )}

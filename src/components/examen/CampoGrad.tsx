@@ -69,30 +69,65 @@ export function Rueda({ titulo, tipo, valor, cilPos, onListo, onCerrar }: {
   onListo: (v: string) => void; onCerrar: () => void
 }) {
   const vals = lista(tipo, cilPos)
+  const max = vals.length - 1
   const ini = (() => {
     const n = num(valor) ?? valorInicial(tipo, cilPos)
     let best = 0
     vals.forEach((v, i) => { if (Math.abs(v - n) < Math.abs(vals[best] - n)) best = i })
     return best
   })()
-  const [idx, setIdx] = useState(ini)
-  const ref = useRef<HTMLDivElement>(null)
+  // La rueda se mueve con el dedo directamente (no con el scroll del navegador),
+  // así en el iPhone nunca se arrastra la pantalla de atrás.
+  const [pos, setPos] = useState(ini)              // posición con decimales mientras se arrastra
+  const [suave, setSuave] = useState(false)        // animación al soltar / tocar
   const [abierta, setAbierta] = useState(false)
+  const drag = useRef<{ y: number; p: number; ly: number; t: number; v: number } | null>(null)
+  const wheelT = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clamp = (k: number) => Math.max(0, Math.min(max, k))
+  const idx = clamp(Math.round(pos))
 
   useEffect(() => {
-    const r = ref.current; if (r) r.scrollTop = ini * ALTO
     requestAnimationFrame(() => setAbierta(true))
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Mientras está abierta, la página de atrás no se mueve
+    const html = document.documentElement, body = document.body
+    const prev = [html.style.overflow, body.style.overflow]
+    html.style.overflow = 'hidden'; body.style.overflow = 'hidden'
+    return () => { html.style.overflow = prev[0]; body.style.overflow = prev[1] }
   }, [])
 
-  const ir = (k: number) => {
-    const i = Math.max(0, Math.min(vals.length - 1, k))
-    ref.current?.scrollTo({ top: i * ALTO, behavior: 'smooth' })
-    setIdx(i)
+  const ir = (k: number) => { setSuave(true); setPos(clamp(Math.round(k))) }
+  const onDown = (e: React.PointerEvent) => {
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    setSuave(false)
+    drag.current = { y: e.clientY, p: pos, ly: e.clientY, t: performance.now(), v: 0 }
   }
-  const onScroll = () => {
-    const r = ref.current; if (!r) return
-    setIdx(Math.max(0, Math.min(vals.length - 1, Math.round(r.scrollTop / ALTO))))
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current; if (!d) return
+    const now = performance.now()
+    const p = d.p - (e.clientY - d.y) / ALTO
+    const dt = Math.max(1, now - d.t)
+    d.v = -((e.clientY - d.ly) / ALTO) / dt   // filas por ms (para la inercia)
+    d.ly = e.clientY; d.t = now
+    setPos(Math.max(-0.4, Math.min(max + 0.4, p)))
+  }
+  const onUp = (e: React.PointerEvent) => {
+    const d = drag.current; drag.current = null
+    if (!d) return
+    const movio = Math.abs(e.clientY - d.y) > 6
+    if (!movio) {
+      // Toque: ir a la fila tocada
+      const caja = (e.currentTarget as HTMLElement).getBoundingClientRect()
+      const fila = Math.floor((e.clientY - caja.top) / ALTO) - 2
+      ir(pos + fila)
+      return
+    }
+    ir(pos + d.v * 120)   // un poco de inercia
+  }
+  const onWheel = (e: React.WheelEvent) => {
+    setSuave(false)
+    setPos(p => clamp(p + e.deltaY / ALTO / 2))
+    if (wheelT.current) clearTimeout(wheelT.current)
+    wheelT.current = setTimeout(() => setPos(p => { setSuave(true); return clamp(Math.round(p)) }), 120)
   }
   const listo = () => onListo(aTexto(tipo, vals[idx]))
 
@@ -106,30 +141,34 @@ export function Rueda({ titulo, tipo, valor, cilPos, onListo, onCerrar }: {
     : tipo === 'k' ? [[-10, '−0.10'], [-1, '−0.01'], [1, '+0.01'], [10, '+0.10']]
     : [[-4, '−1.00'], [-1, '−0.25'], [1, '+0.25'], [4, '+1.00']]
 
+  // Solo se dibujan las filas cercanas (la del eje tiene 180)
+  const desde = Math.max(0, idx - 6), hasta = Math.min(max, idx + 6)
+
   return (
-    <div className="fixed inset-0 z-[60] flex items-end" role="dialog" aria-modal="true" aria-label={titulo}>
+    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={titulo} style={{ touchAction: 'none' }}>
       <button aria-label="Cerrar" onClick={onCerrar}
         className={`absolute inset-0 bg-black/35 transition-opacity duration-300 ${abierta ? 'opacity-100' : 'opacity-0'}`} />
-      <div className={`relative w-full bg-white rounded-t-3xl px-5 pt-3 shadow-2xl transition-transform duration-300 ease-[cubic-bezier(.32,.72,0,1)] ${abierta ? 'translate-y-0' : 'translate-y-full'}`}
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 18px)' }}>
+      <div className={`absolute inset-x-0 bottom-0 bg-white rounded-t-3xl px-5 pt-3 shadow-2xl transition-transform duration-300 ease-[cubic-bezier(.32,.72,0,1)] ${abierta ? 'translate-y-0' : 'translate-y-full'}`}
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 18px)', touchAction: 'none' }}>
         <div className="w-10 h-1.5 rounded-full bg-zinc-300 mx-auto mb-3" />
         <div className="flex items-center justify-between mb-1">
           <span className="text-[17px] font-semibold text-zinc-900">{titulo}</span>
           <button onClick={listo} className="text-[17px] font-semibold text-[#0D9488] px-2 py-1">Listo</button>
         </div>
-        <div className="relative">
-          <div className="absolute inset-x-0 rounded-xl bg-zinc-100 pointer-events-none" style={{ top: ALTO * 2, height: ALTO }} />
-          <div ref={ref} onScroll={onScroll}
-            className="relative overflow-y-scroll snap-y snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            style={{ height: ALTO * 5, maskImage: 'linear-gradient(transparent, #000 30%, #000 70%, transparent)', WebkitMaskImage: 'linear-gradient(transparent, #000 30%, #000 70%, transparent)' }}>
-            <div style={{ height: ALTO * 2 }} />
-            {vals.map((v, i) => (
-              <button key={i} onClick={() => ir(i)} className={`block w-full snap-center text-center tabular-nums text-[23px] ${i === idx ? 'text-zinc-900 font-semibold' : 'text-zinc-400'}`}
-                style={{ height: ALTO }}>
-                {mostrar(tipo, aTexto(tipo, v))}
-              </button>
-            ))}
-            <div style={{ height: ALTO * 2 }} />
+        <div className="relative overflow-hidden select-none cursor-grab active:cursor-grabbing"
+          style={{ height: ALTO * 5, touchAction: 'none', maskImage: 'linear-gradient(transparent, #000 28%, #000 72%, transparent)', WebkitMaskImage: 'linear-gradient(transparent, #000 28%, #000 72%, transparent)' }}
+          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onWheel={onWheel}>
+          <div className="absolute inset-x-0 rounded-xl bg-zinc-100" style={{ top: ALTO * 2, height: ALTO }} />
+          <div className="absolute inset-x-0 top-0" style={{ transform: `translateY(${(2 - pos) * ALTO}px)`, transition: suave ? 'transform 260ms cubic-bezier(.22,1,.36,1)' : 'none' }}>
+            {vals.slice(desde, hasta + 1).map((v, j) => {
+              const i = desde + j
+              return (
+                <div key={i} className={`absolute inset-x-0 flex items-center justify-center tabular-nums text-[24px] ${i === idx ? 'text-zinc-900 font-semibold' : 'text-zinc-400'}`}
+                  style={{ top: i * ALTO, height: ALTO }}>
+                  {mostrar(tipo, aTexto(tipo, v))}
+                </div>
+              )
+            })}
           </div>
         </div>
         <div className={`grid gap-2 mt-3 ${rapidos.length === 2 ? 'grid-cols-2' : 'grid-cols-4'}`}>

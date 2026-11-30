@@ -12,6 +12,7 @@ export type CierreResumen = {
   diagnosticos: string[]
   tipoReceta: 'Lejos' | 'Cerca' | 'Progresivo' | 'Bifocal'
   revisionMeses: number
+  seguimientos: number[]          // citas de seguimiento en meses (1, 3, 6, 12)
   observaciones: string
 }
 
@@ -108,17 +109,22 @@ export function ResumenExamen({ rx, setRx, res, cierre, setCierre, anterior, pru
         <section className={card}>
           <h3 className={h}><Bell className="w-[18px] h-[18px] text-[#0D9488]" />Alertas</h3>
           <div className="space-y-2 text-[13px]">
-            {res.alertas.length === 0 && <p className="flex gap-2 text-zinc-700"><CircleCheck className="w-4 h-4 text-green-600 flex-none mt-0.5" />Sin alertas</p>}
-            {res.alertas.map(a => (
+            {res.alertas.filter(a => a.nivel !== 'nota').length === 0 && <p className="flex gap-2 text-zinc-700"><CircleCheck className="w-4 h-4 text-green-600 flex-none mt-0.5" />Sin alertas</p>}
+            {res.alertas.filter(a => a.nivel !== 'nota').map(a => (
               <p key={a.texto} className={`flex gap-2 ${a.nivel === 'roja' ? 'text-red-700' : 'text-zinc-700'}`}>
                 {a.nivel === 'roja' ? <AlertTriangle className="w-4 h-4 flex-none mt-0.5" /> : <AlertCircle className="w-4 h-4 text-amber-600 flex-none mt-0.5" />}{a.texto}</p>
             ))}
+            {res.alertas.filter(a => a.nivel === 'nota').map(a => <p key={a.texto} className="text-[12px] text-zinc-400 pl-6">{a.texto}</p>)}
           </div>
-          <div className="border-t border-zinc-100 mt-3 pt-3 flex items-center justify-between text-[13px]">
-            <span>Próxima revisión</span>
-            <select value={cierre.revisionMeses} onChange={e => setCierre({ ...cierre, revisionMeses: Number(e.target.value) })} className="border border-zinc-300 rounded-lg px-2 py-1 text-[13px]">
-              {[3, 6, 12, 24].map(m => <option key={m} value={m}>{m} meses</option>)}
-            </select>
+          <div className="border-t border-zinc-100 mt-3 pt-3">
+            <p className="text-[13px] mb-2">Seguimiento</p>
+            <div className="flex flex-wrap gap-1.5">
+              {[1, 3, 6, 12].map(m => {
+                const on = cierre.seguimientos.includes(m)
+                return <button key={m} onClick={() => setCierre({ ...cierre, seguimientos: on ? cierre.seguimientos.filter(x => x !== m) : [...cierre.seguimientos, m].sort((a, b) => a - b) })}
+                  className={`px-3 py-1 rounded-full text-[12.5px] border ${on ? 'bg-teal-50 border-teal-300 text-[#0D9488] font-semibold' : 'border-zinc-300 text-zinc-500'}`}>{m === 1 ? '1 mes' : `${m} meses`}</button>
+              })}
+            </div>
           </div>
         </section>
       </div>

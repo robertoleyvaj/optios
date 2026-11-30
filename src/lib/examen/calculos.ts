@@ -106,7 +106,7 @@ export function rxFinalDe(p: PruebasEstado): RxFinal {
   const totalTxt = dp.modo === 'ojo' ? ((num(dpOd) ?? 0) + (num(dpOi) ?? 0) || '').toString() : (tot ? String(tot) : '')
   return {
     od: ojoDe(src.od), oi: ojoDe(src.oi),
-    add: String((d.add || {}).add ?? ''),
+    add: String(subj.add || (d.add || {}).add || ''),
     dp_od: dpOd, dp_oi: dpOi, dp_total: totalTxt,
     av_od: String(subj.av_od ?? ''), av_oi: String(subj.av_oi ?? ''),
   }
@@ -146,7 +146,7 @@ export type Resultado = {
   od: DiagOjo | null
   oi: DiagOjo | null
   generales: string[]
-  alertas: { nivel: 'roja' | 'amarilla'; texto: string }[]
+  alertas: { nivel: 'roja' | 'amarilla' | 'nota'; texto: string }[]
   revisionMeses: number
   guia: string[]
 }
@@ -159,7 +159,7 @@ export function evaluar(rx: RxFinal, an: Anamnesis | null, p: PruebasEstado, eda
   const guia: string[] = []
 
   const addN = num(rx.add)
-  if ((addN && addN > 0) || (edad != null && edad >= 40 && p.orden.includes('add'))) generales.push('Presbicia')
+  if (addN && addN > 0) generales.push('Presbicia')
   if (Math.abs(equivEsferico(rx.od) - equivEsferico(rx.oi)) >= 2) generales.push('Anisometropía')
   const pantallaAlta = a.pantallas === '4–8 h' || a.pantallas === '+8 h'
   const molestias = ['Cefalea', 'Fatiga visual', 'Ojo seco / sensación de arena', 'Ardor'].filter(s => a.sintomas?.includes(s))
@@ -174,8 +174,8 @@ export function evaluar(rx: RxFinal, an: Anamnesis | null, p: PruebasEstado, eda
   if (avMal) alertas.push({ nivel: 'amarilla', texto: 'La agudeza con la graduación final no llega a 20/30: investigar causa' })
   const personales = a.antPersonales || [], familiares = a.antFamiliares || []
   if (personales.includes('Diabetes') || personales.includes('Hipertensión') || familiares.includes('Diabetes'))
-    alertas.push({ nivel: 'amarilla', texto: 'Antecedentes de diabetes o hipertensión: sugerir revisión de fondo de ojo una vez al año' })
-  if (familiares.includes('Glaucoma')) alertas.push({ nivel: 'amarilla', texto: 'Glaucoma en la familia: sugerir medición de presión intraocular' })
+    alertas.push({ nivel: 'nota', texto: 'Antecedentes de diabetes o hipertensión: vigilar en sus seguimientos' })
+  if (familiares.includes('Glaucoma')) alertas.push({ nivel: 'nota', texto: 'Glaucoma en la familia: vigilar en sus seguimientos' })
 
   // Próxima revisión
   let revisionMeses = 12
@@ -196,7 +196,6 @@ export function evaluar(rx: RxFinal, an: Anamnesis | null, p: PruebasEstado, eda
   if (generales.includes('Anisometropía')) guia.push('Un ojo tiene bastante más graduación que el otro. Es importante usar los lentes para que los dos trabajen parejo.')
   if (generales.some(g => g.startsWith('Síndrome visual'))) guia.push('Las molestias vienen en buena parte de las horas frente a pantallas. Descanse la vista cada 20 minutos mirando a lo lejos y parpadee seguido.')
   if (alarma.length) guia.push('Algunos síntomas que nos platicó necesitan que lo revise un oftalmólogo pronto. No es para alarmarse, pero sí para no dejarlo pasar.')
-  if (alertas.some(x => x.texto.includes('fondo de ojo'))) guia.push('Por sus antecedentes le recomendamos revisar el fondo de ojo una vez al año.')
   if (!guia.length) guia.push('Su vista está bien. Le recomendamos revisarse una vez al año.')
 
   return { od, oi, generales, alertas, revisionMeses, guia }
