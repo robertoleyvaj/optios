@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.7.1 (30 nov 2026)
+- Nueva venta: en pantallas bajitas el botón **Finalizar venta** quedaba fuera de la pantalla (sobre todo con el recuadro de "¿para qué visión es?"). Ahora la ventana de pago se puede bajar y los botones quedan siempre a la vista. Arriba de los botones dice qué falta si no deja finalizar.
+
 ## v2.7.0 (30 nov 2026)
 - **Examen nuevo (en prueba)**, junto al de siempre: botón "Examen nuevo" en el expediente y Expedientes → Consultas en curso.
   - Alta corta del paciente (edad automática, lada, WhatsApp, aviso de duplicado).

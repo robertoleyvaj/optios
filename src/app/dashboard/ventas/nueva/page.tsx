@@ -2749,7 +2749,21 @@ ${ticketLogo ? `<img src="${ticketLogo}" class="logo" alt="" />` : ''}
                 {errorGuardado}
               </div>
             )}
-            <div className="px-6 pb-5 flex gap-3">
+            {/* Por qué no se puede finalizar (para que no se quede trabado sin saber) */}
+            {!esCotizacion && (() => {
+              const falta = paresMonoConAdd.filter(p => {
+                const u = usoMono[p]
+                return !(u?.uso && (u.uso !== 'personalizada' || (valorPersonal(u.valor) > 0 && valorPersonal(u.valor) <= 4)))
+              })
+              const motivo = falta.length
+                ? `Falta elegir para qué visión es ${paresMonoConAdd.length > 1 || numPares > 1 ? `el par ${falta.join(' y ')}` : 'el monofocal'} (recuadro amarillo de arriba).`
+                : sobrepago ? 'Lo que se recibe es mayor al total.'
+                : modoPago === 'liquidar' && !pagoValido ? 'El pago no cubre el total: revisa el monto.'
+                : ''
+              return motivo ? <p className="mx-6 mb-3 px-4 py-2.5 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg">{motivo}</p> : null
+            })()}
+            {/* Botones siempre a la vista, aunque la ventana sea más alta que la pantalla */}
+            <div className="sticky bottom-0 bg-white px-6 pt-3 pb-5 flex gap-3 border-t border-zinc-100">
               <button
                 onClick={() => setShowModal(false)}
                 className="flex-1 py-3 border border-zinc-200 text-zinc-600 rounded-md text-sm font-semibold hover:bg-zinc-100 transition-colors"

@@ -87,6 +87,11 @@ h1, h2 {
    Celular: que se sienta como app
    ───────────────────────────────────────────────────────────── */
 html { -webkit-tap-highlight-color: transparent; }
+
+/* Ventanas emergentes (fondo oscuro + tarjeta al centro): si la tarjeta es más alta que la
+   pantalla, que se pueda bajar dentro de ella hasta los botones. Aplica en celular Y en
+   computadora (en pantallas bajitas el botón de Finalizar venta quedaba fuera de vista). */
+.fixed.inset-0.flex > div { max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
 button, a, [role="button"] { touch-action: manipulation; }
 
 @media (max-width: 1023px) {
@@ -98,9 +103,6 @@ button, a, [role="button"] { touch-action: manipulation; }
   body { overscroll-behavior-y: none; }
   /* Ventanas emergentes con scroll propio: al llegar al final no arrastran la página de atrás */
   .fixed [class*="overflow-y-auto"], .fixed[class*="overflow-y-auto"], .fixed [class*="overflow-auto"] { overscroll-behavior: contain; }
-  /* Ventanas emergentes (fondo oscuro + tarjeta al centro): si la tarjeta es más alta que la
-     pantalla, que se pueda bajar dentro de ella hasta los botones (antes quedaban fuera de vista) */
-  .fixed.inset-0.flex > div { max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
 }
 
 @layer components {
