@@ -158,7 +158,7 @@ export default function ResumenInternoPage() {
         </div>
         {c && (
           <button
-            onClick={() => router.push(`/dashboard/expedientes/nuevo?editar=${c.id}`)}
+            onClick={() => router.push((c as { version_examen?: number }).version_examen === 2 ? `/dashboard/consulta/nueva?consulta=${c.id}` : `/dashboard/expedientes/nuevo?editar=${c.id}`)}
             className="flex items-center gap-2 px-3 py-2 bg-[#0D9488] text-white rounded text-xs font-semibold hover:bg-teal-500 transition-colors">
             <Pencil className="w-3.5 h-3.5" /> Editar consulta
           </button>

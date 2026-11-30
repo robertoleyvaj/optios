@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.8.0 (30 nov 2026)
+- **El examen nuevo es el oficial.** "Nuevo paciente", "Nueva consulta" (expediente e Inicio) abren el examen nuevo. Editar una consulta nueva abre el examen nuevo; las consultas viejas se siguen editando con el examen anterior, que queda de respaldo en /dashboard/expedientes/nuevo.
+
 ## v2.7.3 (30 nov 2026)
 - Examen nuevo, celular: la rueda (eje, esfera, cilindro) se mueve con el dedo sin arrastrar la pantalla de atrás. Agudeza con el ojo que se mide bien grande y una pausa antes de pasar al otro ojo; sin "cuenta dedos / mov. de manos / percibe luz".
 - Subjetiva: sin cilindro se quita el eje solo; atajos "Copiar OD → OI" y "Sin cilindro" más visibles; la adición se captura ahí mismo (con la sugerida por edad).

@@ -116,6 +116,7 @@ function ExamenNuevo() {
         if (c.anamnesis) setAnamnesis({ ...anamnesisVacia(), ...c.anamnesis })
         if (c.pruebas) setPruebas(c.pruebas)
         if (c.pruebas?.datos?.externa) setExterna(c.pruebas.datos.externa)
+        if (Array.isArray(c.diagnosticos) && c.diagnosticos.length) setCierre(x => ({ ...x, diagnosticos: c.diagnosticos }))
         const vigente = c.token_consultorio && c.token_expira && new Date(c.token_expira).getTime() > Date.now()
         if (vigente) setQr({ token: c.token_consultorio, expira: c.token_expira })
         const e = c.etapa as string

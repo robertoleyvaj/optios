@@ -633,7 +633,7 @@ function ExpedientesContent() {
   // Pre-llenar búsqueda si viene de ?search=... (desde el buscador del header)
   useEffect(() => {
     if (searchParams.get('nuevo') === 'true') {
-      router.replace('/dashboard/expedientes/nuevo')
+      router.replace('/dashboard/consulta/nueva')
       return
     }
     const q = searchParams.get('search')
@@ -1197,7 +1197,7 @@ function ExpedientesContent() {
                 <span className="hidden md:inline text-xs font-bold text-zinc-600 uppercase tracking-widest">Expedientes</span>
                 <div className="flex items-center gap-1.5">
                   <span className="hidden md:inline text-xs text-zinc-400">{pacientes.length}</span>
-                  <button onClick={() => router.push('/dashboard/expedientes/nuevo')}
+                  <button onClick={() => router.push('/dashboard/consulta/nueva')}
                     className="md:hidden flex items-center gap-1 px-3 h-9 rounded-full bg-[#0B0E14] text-white text-sm font-semibold active:scale-95 transition-transform">
                     <Plus className="w-4 h-4" /> Nuevo
                   </button>
@@ -1262,7 +1262,7 @@ function ExpedientesContent() {
             </div>
 
             <div className="hidden md:block p-3 border-t border-zinc-200 flex-shrink-0">
-              <button onClick={() => router.push('/dashboard/expedientes/nuevo')}
+              <button onClick={() => router.push('/dashboard/consulta/nueva')}
                 className="w-full flex items-center justify-center gap-1.5 py-2 bg-[#0B0E14] text-white rounded text-xs font-semibold hover:bg-[#1A1D27] transition-colors">
                 <Plus className="w-3.5 h-3.5" /> Nuevo paciente
               </button>
@@ -1384,12 +1384,7 @@ function ExpedientesContent() {
                     </>
                   )}
                 </div>
-                {/* Examen nuevo (versión 2) en prueba, junto al de siempre */}
                 <button onClick={() => router.push(`/dashboard/consulta/nueva?pacienteId=${seleccionado.id}`)}
-                  className="hidden md:flex items-center gap-1.5 px-3 py-2 border border-[#0D9488] text-[#0D9488] rounded text-xs font-semibold hover:bg-teal-50 transition-colors">
-                  <Plus className="w-3.5 h-3.5" /> Examen nuevo
-                </button>
-                <button onClick={() => router.push(`/dashboard/expedientes/nuevo?pacienteId=${seleccionado.id}`)}
                   className="hidden md:flex items-center gap-1.5 px-3 py-2 bg-[#0D9488] text-white rounded text-xs font-semibold hover:bg-teal-500 transition-colors">
                   <Plus className="w-3.5 h-3.5" /> Nueva consulta
                 </button>
@@ -1717,7 +1712,7 @@ function ExpedientesContent() {
               className="flex-1 h-12 rounded-xl bg-white border border-zinc-200 text-zinc-800 text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-transform">
               <ShoppingBag className="w-4 h-4" /> Nueva venta
             </button>
-            <button onClick={() => router.push(`/dashboard/expedientes/nuevo?pacienteId=${seleccionado.id}`)}
+            <button onClick={() => router.push(`/dashboard/consulta/nueva?pacienteId=${seleccionado.id}`)}
               className="flex-1 h-12 rounded-xl bg-[#0D9488] text-white text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-transform">
               <Plus className="w-4 h-4" /> Nueva consulta
             </button>
