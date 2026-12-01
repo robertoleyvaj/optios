@@ -9,7 +9,7 @@ import { createClient } from '@/lib/supabase/client'
 import {
   LayoutDashboard, ShoppingCart, Users, Package, FlaskConical,
   CalendarDays, FolderOpen, Settings,
-  LogOut, Glasses, ChevronDown, Plus, Clock, Wallet, TrendingUp, Star, X, BarChart3, DollarSign, Briefcase, Palmtree, Store, Ticket, Globe,
+  LogOut, Glasses, ChevronDown, Plus, Clock, Wallet, TrendingUp, Star, X, BarChart3, DollarSign, Briefcase, Palmtree, Store, Ticket, Globe, CalendarCheck,
 } from 'lucide-react'
 
 // ─────────────────────────────────────────
@@ -30,7 +30,7 @@ const CORE = ['dashboard','ventas','pedidos-linea','agenda','expedientes','labor
 
 // Módulos de gestión: solo gerente y admin
 const GESTION_GERENTE = ['inventario','reportes']
-const GESTION_ADMIN   = [...GESTION_GERENTE, 'analitica','finanzas','tienda','empleados','usuarios','ajustes']
+const GESTION_ADMIN   = [...GESTION_GERENTE, 'analitica','finanzas','calendario','tienda','empleados','usuarios','ajustes']
 
 // El admin (dueño) no checa asistencia ni pide vacaciones: no es empleado operativo.
 const CORE_ADMIN = CORE.filter(k => !['mi-desempeno', 'checador', 'vacaciones'].includes(k))
@@ -87,6 +87,7 @@ const MENU_GESTION: MenuItem[] = [
     subItems: [
       { href: '/dashboard/reportes', label: 'Reportes', icon: BarChart3,  key: 'reportes' },
       { href: '/dashboard/finanzas', label: 'Finanzas', icon: DollarSign, key: 'finanzas' },
+      { href: '/dashboard/calendario', label: 'Calendario de pagos', icon: CalendarCheck, key: 'calendario' },
     ],
   },
   { href: '/dashboard/inventario-nuevo',  label: 'Inventario',       icon: Package,    key: 'inventario' },

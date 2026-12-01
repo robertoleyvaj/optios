@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.9.0 (30 nov 2026)
+- **Calendario de pagos** (solo administrador): Finanzas y reportes → Calendario de pagos. General / Ópticas / Personal: vencidos, hoy, semana, próxima semana y mes; check de pagado; monto "solo este mes" o "de aquí en adelante"; nómina automática desde el perfil (con prima dominical y adicionales); comisiones calculadas con las ventas; deudas con abonos; gastos e ingresos personales con registro rápido y conceptos discretos. Módulo aparte: no toca Finanzas, Caja ni Ventas. Requiere calendario_1_tablas.sql y calendario_2_datos.sql.
+
 ## v2.8.1 (30 nov 2026)
 - DP total (ej. 60) ya no se parte en 30/30: en la receta, la orden de laboratorio, la etiqueta y la hoja del paciente sale "60". Por ojo solo cuando se capturó por ojo (pupilómetro).
 
