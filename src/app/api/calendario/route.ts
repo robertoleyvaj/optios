@@ -88,9 +88,10 @@ export async function GET(req: NextRequest) {
     // Lo realmente registrado en Finanzas en el periodo (solo lectura, para comparar)
     const fdesde = fechaOk(sp.get('fdesde')) ? sp.get('fdesde')! : desde
     const fhasta = fechaOk(sp.get('fhasta')) ? sp.get('fhasta')! : hasta
-    const { data: fin } = await sb.from('gastos').select('monto, sucursal, categoria, metodo_pago')
+    const { data: fin } = await sb.from('gastos').select('id, fecha, concepto, monto, sucursal, categoria, metodo_pago, empleado_id')
       .gte('fecha', fdesde).lte('fecha', fhasta)
       .or('es_caja.is.null,es_caja.eq.false').neq('categoria', 'retiro_admin')
+      .order('fecha', { ascending: false }).limit(3000)
     const finanzas = { total: 0, porSucursal: {} as Record<string, number> }
     for (const r of fin ?? []) {
       const v = num(r.monto) * (r.metodo_pago === 'efectivo_usd' ? tc : 1)
@@ -110,6 +111,10 @@ export async function GET(req: NextRequest) {
       pagos: (pagosR.data ?? []), nomina,
       deudas: deudas.map(d => ({ ...d, ...saldoDeuda(d, ocurrencias) })),
       personal: persR.data ?? [], frecuentes, finanzas,
+      // Egresos de Finanzas del periodo (solo lectura): para "lo gastado" del negocio. Pesos.
+      finanzasRows: (fin ?? []).map(r => ({ ...r, monto: num(r.monto) * (r.metodo_pago === 'efectivo_usd' ? tc : 1) })),
+      empleados: (usrR.data ?? []).filter(u => u.activo !== false && ['vendedor', 'gerente', 'repartidor'].includes(u.rol))
+        .map(u => ({ id: u.id, nombre: (u.apodo || '').trim() || String(u.nombre || '').split(' ')[0], completo: u.nombre, sucursal: u.sucursal })),
     })
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : 'error' }, { status: 500 })
@@ -117,6 +122,25 @@ export async function GET(req: NextRequest) {
 }
 
 type Body = Record<string, unknown> & { accion?: string }
+
+// Con qué se pagó. 'dolares' = se pagó con dólares pero el monto va en pesos (no se vuelve a convertir).
+const METODOS = new Set(['efectivo', 'transferencia', 'tarjeta', 'dolares'])
+const CATS_FINANZAS = new Set(['renta', 'nomina', 'bonos_comisiones', 'proveedores', 'servicios', 'mantenimiento', 'marketing', 'papeleria', 'limpieza', 'otros', 'material', 'lente_extra', 'armazones', 'estuches', 'sprays'])
+
+// Egreso con el mismo formato que el formulario de Finanzas (es_caja = false: nunca toca el corte de caja)
+function egresoFinanzas(f: Record<string, unknown>, monto: number, fecha: string, metodo: string | null) {
+  const cat = CATS_FINANZAS.has(String(f.categoria)) ? String(f.categoria) : 'otros'
+  return {
+    fecha, monto,
+    concepto: String(f.concepto ?? '').trim().toUpperCase().slice(0, 120) || 'PAGO',
+    categoria: cat,
+    sucursal: ['Baja Visión', '5 de Mayo', 'Plaza Laureles', 'General'].includes(String(f.sucursal)) ? String(f.sucursal) : 'General',
+    notas: f.notas ? String(f.notas).slice(0, 300) : 'Registrado desde Pagos',
+    empleado_id: f.empleado_id ? String(f.empleado_id) : null,
+    es_caja: false,
+    ...(metodo ? { metodo_pago: metodo } : {}),
+  }
+}
 
 export async function POST(req: NextRequest) {
   const g = await requireRol(ADMIN); if (!g.ok) return g.res
@@ -134,18 +158,56 @@ export async function POST(req: NextRequest) {
       // Marcar pagado (o parcial) · el monto pagado se guarda en pesos
       case 'pagar': {
         if (!pagoKey || !fechaOk(venc)) throw new Error('Falta el pago')
+        const fechaPago = fechaOk(b.fecha_pago) ? String(b.fecha_pago) : hoyTijuana()
+        const metodo = METODOS.has(String(b.metodo_pago)) ? String(b.metodo_pago) : null
+        // ¿Ya tenía un egreso ligado? (re-pagar no debe crear otro)
+        const { data: prev } = await sb.from('cal_ocurrencias').select('gasto_id').eq('pago_key', pagoKey).eq('fecha_vencimiento', venc).maybeSingle()
+        let gastoId: string | null = prev?.gasto_id ?? null
+        const f = b.finanzas as Record<string, unknown> | undefined
+        if (f && !gastoId) {
+          const { data: g, error } = await sb.from('gastos').insert(egresoFinanzas(f, num(b.monto_pagado), fechaPago, metodo)).select('id').single()
+          if (error || !g) throw new Error('No se pudo registrar en Finanzas: ' + (error?.message ?? ''))
+          gastoId = g.id
+        } else if (f && gastoId) {
+          // ya estaba ligado: se actualiza el mismo egreso (monto, fecha, método)
+          await sb.from('gastos').update({ monto: num(b.monto_pagado), fecha: fechaPago, ...(metodo ? { metodo_pago: metodo } : {}) }).eq('id', gastoId).eq('es_caja', false)
+        }
         return ok(await sb.from('cal_ocurrencias').upsert({
           pago_key: pagoKey, fecha_vencimiento: venc,
           estado: b.parcial ? 'parcial' : 'pagado',
-          monto_pagado: num(b.monto_pagado), fecha_pago: fechaOk(b.fecha_pago) ? b.fecha_pago : hoyTijuana(),
+          monto_pagado: num(b.monto_pagado), fecha_pago: fechaPago, metodo_pago: metodo, gasto_id: gastoId,
           notas: b.notas ? String(b.notas).slice(0, 500) : null,
           ...(b.desglose ? { desglose: b.desglose } : {}),
         }, { onConflict: 'pago_key,fecha_vencimiento' }).select('id'))
       }
+      // Egreso del negocio registrado desde "Registrar" (va a Finanzas). Si es el pago de algo del
+      // calendario, se liga a ese vencimiento y queda palomeado (no se cuenta doble).
+      case 'egreso_negocio': {
+        const f = (b.finanzas ?? {}) as Record<string, unknown>
+        const monto = num(b.monto)
+        if (!monto || !f.concepto) throw new Error('Falta monto o concepto')
+        const fecha = fechaOk(b.fecha) ? String(b.fecha) : hoyTijuana()
+        const metodo = METODOS.has(String(b.metodo_pago)) ? String(b.metodo_pago) : null
+        const { data: g, error } = await sb.from('gastos').insert(egresoFinanzas(f, monto, fecha, metodo)).select('id').single()
+        if (error || !g) throw new Error('No se pudo registrar en Finanzas: ' + (error?.message ?? ''))
+        if (pagoKey && fechaOk(venc)) {
+          await sb.from('cal_ocurrencias').upsert({
+            pago_key: pagoKey, fecha_vencimiento: venc, estado: 'pagado', monto_pagado: monto, fecha_pago: fecha, metodo_pago: metodo, gasto_id: g.id,
+          }, { onConflict: 'pago_key,fecha_vencimiento' })
+        }
+        return NextResponse.json({ ok: true, data: g })
+      }
       // Quitar la palomita (vuelve a pendiente, conserva un monto distinto si lo había)
       case 'desmarcar': {
-        return ok(await sb.from('cal_ocurrencias').update({ estado: null, monto_pagado: null, fecha_pago: null })
-          .eq('pago_key', pagoKey).eq('fecha_vencimiento', venc).select('id'))
+        const { data: o } = await sb.from('cal_ocurrencias').select('gasto_id').eq('pago_key', pagoKey).eq('fecha_vencimiento', venc).maybeSingle()
+        if (o?.gasto_id && b.borrar_finanzas) {
+          const d = await sb.from('gastos').delete().eq('id', o.gasto_id).eq('es_caja', false).select('id')
+          if (d.error) throw new Error('No se pudo borrar el egreso de Finanzas: ' + d.error.message)
+        }
+        return ok(await sb.from('cal_ocurrencias').update({
+          estado: null, monto_pagado: null, fecha_pago: null, metodo_pago: null,
+          ...(b.borrar_finanzas ? { gasto_id: null } : {}),
+        }).eq('pago_key', pagoKey).eq('fecha_vencimiento', venc).select('id'))
       }
       case 'omitir': {
         return ok(await sb.from('cal_ocurrencias').upsert({ pago_key: pagoKey, fecha_vencimiento: venc, estado: 'omitido', notas: b.notas ? String(b.notas) : null },
@@ -239,6 +301,7 @@ export async function POST(req: NextRequest) {
           tipo: b.tipo === 'ingreso' ? 'ingreso' : 'gasto', concepto: concepto.slice(0, 80), monto,
           moneda: b.moneda === 'USD' ? 'USD' : 'MXN', fecha: fechaOk(b.fecha) ? b.fecha : hoyTijuana(),
           notas: b.notas ? String(b.notas).slice(0, 300) : null,
+          metodo_pago: METODOS.has(String(b.metodo_pago)) ? String(b.metodo_pago) : null,
         }).select('id'))
       }
       case 'borrar_personal':

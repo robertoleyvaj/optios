@@ -87,7 +87,7 @@ const MENU_GESTION: MenuItem[] = [
     subItems: [
       { href: '/dashboard/reportes', label: 'Reportes', icon: BarChart3,  key: 'reportes' },
       { href: '/dashboard/finanzas', label: 'Finanzas', icon: DollarSign, key: 'finanzas' },
-      { href: '/dashboard/calendario', label: 'Calendario de pagos', icon: CalendarCheck, key: 'calendario' },
+      { href: '/dashboard/pagos', label: 'Pagos (mi calendario)', icon: CalendarCheck, key: 'calendario' },
     ],
   },
   { href: '/dashboard/inventario-nuevo',  label: 'Inventario',       icon: Package,    key: 'inventario' },

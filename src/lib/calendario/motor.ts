@@ -41,6 +41,8 @@ export type Ocurrencia = {
   monto_pagado: number | null
   fecha_pago: string | null
   fecha_programada?: string | null   // "lo pago otro día": mueve SOLO este vencimiento
+  gasto_id?: string | null           // egreso de Finanzas ligado (para no contar doble)
+  metodo_pago?: string | null
   desglose: Linea[] | null
   notas: string | null
 }
@@ -86,6 +88,8 @@ export type Item = {
   desglose: Linea[]
   notas: string | null
   presupuesto: boolean        // gasto del día a día (no lleva check)
+  gastoId: string | null      // egreso de Finanzas ligado
+  metodo: string | null
   cambiado: boolean           // este mes tiene un monto distinto
 }
 
@@ -204,6 +208,7 @@ export function generar(e: Entrada): Item[] {
         obligatorio: p.obligatorio, prioridad: p.prioridad, estado,
         montoPagado: o?.monto_pagado ?? null, fechaPago: o?.fecha_pago ?? null,
         desglose: o?.desglose ?? p.desglose ?? [], notas: o?.notas ?? p.notas, presupuesto,
+        gastoId: o?.gasto_id ?? null, metodo: o?.metodo_pago ?? null,
         cambiado: o?.monto != null,
       })
     }
@@ -240,6 +245,7 @@ export function generar(e: Entrada): Item[] {
         key: `${key0}|${f0}`, pagoKey: key0, origen: 'deuda', ambito: d.ambito, nombre: virt.nombre, categoria: 'deuda', sucursal: d.sucursal,
         fecha: f, fechaOriginal: f0, movido: f !== f0, frecuencia: 'mensual', fechaMeta: null, moneda: 'MXN', montoOriginal: monto, monto, estimado: false, obligatorio: true, prioridad: 1, estado,
         montoPagado: o?.monto_pagado ?? null, fechaPago: o?.fecha_pago ?? null, desglose: [], notas: d.meta, presupuesto: false,
+        gastoId: o?.gasto_id ?? null, metodo: o?.metodo_pago ?? null,
         cambiado: o?.monto != null,
       })
     }

@@ -2,6 +2,11 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.10.0 (1 dic 2026)
+- **Sección Pagos** (solo administrador), con su propia barra en el celular: **Hoy** (gastado hoy, lo que falta, mañana, cómo va el mes) · **Calendario** (lo pagado y los fijos que faltan) · **Registrar** (negocio → directo a Finanzas con categoría, sucursal, empleado y método; personal; ingreso) · **Resumen** (hoy / semana / mes, en qué se va, vs mes pasado) · **Más** (pagos fijos, deudas, discretos, tipo de cambio).
+- Al pagar algo del negocio desde el calendario: "Registrar también en Finanzas" crea el egreso ligado (se cuenta una sola vez). Al quitar el pagado pregunta si borrar ese egreso.
+- Se guarda con qué se pagó (efectivo, transferencia, tarjeta, dólares). Requiere calendario_4_finanzas.sql.
+
 ## v2.9.3 (30 nov 2026)
 - Calendario: "¿Cuándo lo pagas?" en cada pago para moverlo "solo esta vez" o "de aquí en adelante" (lo ya pagado no se mueve). Aclaración de qué hace "Omitir este". Requiere calendario_3_mover_fechas.sql.
 

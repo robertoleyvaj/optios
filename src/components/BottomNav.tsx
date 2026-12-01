@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { useEscribiendo } from '@/hooks/useEscribiendo'
-import { LayoutDashboard, FolderOpen, Plus, FlaskConical, Menu, Package, Home, ClipboardList, ListChecks, Wallet } from 'lucide-react'
+import { LayoutDashboard, FolderOpen, Plus, FlaskConical, Menu, Package, Home, ClipboardList, ListChecks, Wallet, CalendarDays, PieChart, MoreHorizontal } from 'lucide-react'
 
 type Rol = 'administrador' | 'gerente' | 'vendedor' | 'repartidor' | 'web'
 type Item = { href: string; label: string; icon: React.ElementType; principal?: boolean; exacto?: boolean; match?: string }
@@ -35,8 +35,16 @@ ITEMS.vendedor = ITEMS.administrador
 // Rob (administrador) casi no vende desde el celular: el botón del centro es "Gasto"
 // (registro rápido de gasto personal en el Calendario de pagos). Venta sigue en el menú.
 ITEMS.administrador = ITEMS.administrador.map(it => it.principal
-  ? { href: '/dashboard/calendario?registrar=1', label: 'Gasto', icon: Wallet, principal: true, match: '/dashboard/calendario' }
+  ? { href: '/dashboard/pagos/registrar', label: 'Gasto', icon: Wallet, principal: true, match: '/dashboard/pagos/registrar' }
   : it)
+
+// Dentro de la sección Pagos (solo admin) la barra es de la sección
+const PAGOS: Item[] = [
+  { href: '/dashboard/pagos',            label: 'Hoy',        icon: Home, exacto: true },
+  { href: '/dashboard/pagos/calendario', label: 'Calendario', icon: CalendarDays },
+  { href: '/dashboard/pagos/registrar',  label: 'Registrar',  icon: Plus, principal: true },
+  { href: '/dashboard/pagos/resumen',    label: 'Resumen',    icon: PieChart },
+]
 
 export default function BottomNav({ onMas, menuAbierto }: { onMas: () => void; menuAbierto: boolean }) {
   const pathname = usePathname()
@@ -46,7 +54,8 @@ export default function BottomNav({ onMas, menuAbierto }: { onMas: () => void; m
     try { const u = JSON.parse(localStorage.getItem('optios_demo_user') || '{}'); if (u.rol) setRol(u.rol) } catch { /* noop */ }
   }, [])
 
-  const items = ITEMS[rol] ?? ITEMS.vendedor
+  const enPagos = rol === 'administrador' && pathname.startsWith('/dashboard/pagos')
+  const items = enPagos ? PAGOS : (ITEMS[rol] ?? ITEMS.vendedor)
   const activo = (it: Item) => { const h = it.match ?? it.href; return it.exacto ? pathname === h : (pathname === h || pathname.startsWith(h + '/')) }
 
   return (
@@ -74,10 +83,17 @@ export default function BottomNav({ onMas, menuAbierto }: { onMas: () => void; m
             </Link>
           )
         })}
+        {enPagos ? (
+          <Link href="/dashboard/pagos/mas" className="flex-1 flex flex-col items-center justify-center gap-1 active:scale-95 transition-transform">
+            <MoreHorizontal className={`w-[22px] h-[22px] ${pathname === '/dashboard/pagos/mas' ? 'text-[#0D9488]' : 'text-zinc-400'}`} strokeWidth={1.8} />
+            <span className={`text-[10px] font-medium ${pathname === '/dashboard/pagos/mas' ? 'text-[#0D9488]' : 'text-zinc-500'}`}>Más</span>
+          </Link>
+        ) : (
         <button onClick={onMas} className="flex-1 flex flex-col items-center justify-center gap-1 active:scale-95 transition-transform" aria-label="Más opciones">
           <Menu className={`w-[22px] h-[22px] ${menuAbierto ? 'text-[#0D9488]' : 'text-zinc-400'}`} strokeWidth={1.8} />
           <span className={`text-[10px] font-medium ${menuAbierto ? 'text-[#0D9488]' : 'text-zinc-500'}`}>Más</span>
         </button>
+        )}
       </div>
     </nav>
   )
