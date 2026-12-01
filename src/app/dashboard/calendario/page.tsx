@@ -285,6 +285,7 @@ function Renglon({ i, onSel, onCheck, conFecha }: { i: Item; onSel: (i: Item) =>
   const detalle = [
     conFecha ? fechaLarga(i.fecha) : null,
     i.estado === 'vencido' ? `Era el ${fechaCorta(i.fecha)}` : null,
+    i.movido ? `Movido del ${fechaCorta(i.fechaOriginal)}` : null,
     i.fechaMeta && !pagado ? `Meta: antes del ${fechaCorta(i.fechaMeta)}` : null,
     i.sucursal && i.sucursal !== 'General' ? i.sucursal : null,
     i.ambito === 'personal' ? 'Personal' : null,
@@ -374,12 +375,38 @@ function DetallePago({ i, tc, onCerrar, onCambio }: { i: Item; tc: number; onCer
   const auto = i.origen !== 'pago'
   const run = async (b: Record<string, unknown>) => {
     setGuardando(true); setErr('')
-    try { await post({ pago_key: i.pagoKey, fecha_vencimiento: i.fecha, ...b }); onCambio() } catch (e) { setErr(e instanceof Error ? e.message : 'Error'); setGuardando(false) }
+    try { await post({ pago_key: i.pagoKey, fecha_vencimiento: i.fechaOriginal, ...b }); onCambio() } catch (e) { setErr(e instanceof Error ? e.message : 'Error'); setGuardando(false) }
   }
   const montoCambio = Number(monto) !== i.montoOriginal
+  const [fecha, setFecha] = useState(i.fecha)
+  const [fechaAdelante, setFechaAdelante] = useState(false)
+  const fechaCambio = fecha !== i.fecha
+  const puedeAdelante = i.origen === 'pago' && i.frecuencia !== 'unica' && i.frecuencia !== 'cada_n_dias'
+  const guardarFecha = () => fechaAdelante && puedeAdelante
+    ? run({ accion: 'cambiar_dia', id: i.pagoKey, fecha })
+    : run({ accion: 'reprogramar', fecha: fechaCambio ? fecha : i.fechaOriginal })
   return (
     <Hoja titulo={i.nombre} onCerrar={onCerrar}>
-      <p className="text-[13px] text-zinc-500 -mt-2 mb-3 capitalize">{fechaLarga(i.fecha)}{i.sucursal ? ` · ${i.sucursal}` : ''}{i.notas && i.estado !== 'pagado' ? ` · ${i.notas}` : ''}</p>
+      <p className="text-[13px] text-zinc-500 -mt-2 mb-3">{i.sucursal ? i.sucursal : ''}{i.notas && i.estado !== 'pagado' ? `${i.sucursal ? ' · ' : ''}${i.notas}` : ''}{i.movido ? `${i.sucursal || i.notas ? ' · ' : ''}Movido (era el ${fechaCorta(i.fechaOriginal)})` : ''}</p>
+
+      {/* Fecha en que toca: se puede mover solo esta vez o de aquí en adelante */}
+      {i.estado !== 'pagado' && (
+        <div className="mb-4">
+          <label className={lbl}>¿Cuándo lo pagas?</label>
+          <div className="flex gap-2">
+            <input type="date" value={fecha} onChange={e => setFecha(e.target.value)} className={inp} />
+            {(fechaCambio || i.movido) && <button disabled={guardando} onClick={guardarFecha} className="px-4 rounded-xl bg-zinc-900 text-white text-[13px] font-semibold whitespace-nowrap">{fechaCambio ? 'Guardar fecha' : 'Regresar a su día'}</button>}
+          </div>
+          {fechaCambio && puedeAdelante && (
+            <div className="grid grid-cols-2 bg-zinc-100 rounded-xl p-1 mt-2 text-[13px]">
+              {[[false, 'Solo esta vez'], [true, 'De aquí en adelante']].map(([v, t]) => (
+                <button key={String(v)} onClick={() => setFechaAdelante(v as boolean)} className={`py-1.5 rounded-lg ${fechaAdelante === v ? 'bg-white shadow-sm font-semibold' : 'text-zinc-500'}`}>{t as string}</button>
+              ))}
+            </div>
+          )}
+          {fechaCambio && <p className="text-[11.5px] text-zinc-400 mt-1.5">{fechaAdelante && puedeAdelante ? `Desde ahora se paga ${i.frecuencia === 'semanal' ? 'cada ' + DIAS[new Date(fecha + 'T12:00:00').getDay()] : 'el día ' + Number(fecha.slice(8, 10)) + ' de cada mes'}. Lo ya pagado no se mueve.` : 'Solo se mueve este. El siguiente sigue en su día normal.'}</p>}
+        </div>
+      )}
       {i.desglose.length > 0 && (
         <div className="bg-zinc-50 rounded-xl px-3 py-2 mb-3">
           {i.desglose.map((l, k) => <p key={k} className="flex justify-between text-[13px] py-0.5"><span className="text-zinc-600">{l.concepto}</span><span className="tabular-nums">{$(Number(l.monto))}</span></p>)}
@@ -419,6 +446,7 @@ function DetallePago({ i, tc, onCerrar, onCambio }: { i: Item; tc: number; onCer
         <button disabled={guardando || !Number(pagado)} onClick={() => run({ accion: 'pagar', monto_pagado: Number(pagado), fecha_pago: fechaPago, notas })}
           className="flex-1 py-3 rounded-xl bg-[#0D9488] text-white text-[15px] font-semibold disabled:opacity-40">{guardando ? 'Guardando…' : 'Pagado'}</button>
       </div>
+      {i.estado !== 'pagado' && <p className="text-[11.5px] text-zinc-400 mt-2">"Omitir este" = este no se paga y deja de contar en los totales. El siguiente sale normal.</p>}
       {i.moneda === 'USD' && <p className="text-[11.5px] text-zinc-400 mt-2">US${i.montoOriginal} × ${tc} = {$(i.monto)}. Pon lo que realmente pagaste en pesos.</p>}
     </Hoja>
   )

@@ -167,6 +167,37 @@ export async function POST(req: NextRequest) {
         return ok(await sb.from('cal_ocurrencias').upsert({ pago_key: pagoKey, fecha_vencimiento: venc, monto, desglose: b.desglose ?? null },
           { onConflict: 'pago_key,fecha_vencimiento' }).select('id'))
       }
+      // Mover la fecha de SOLO este vencimiento ("lo pago el martes"). El siguiente sigue en su día normal.
+      case 'reprogramar': {
+        if (!pagoKey || !fechaOk(venc)) throw new Error('Falta el pago')
+        const nueva = fechaOk(b.fecha) && b.fecha !== venc ? b.fecha : null
+        return ok(await sb.from('cal_ocurrencias').upsert({ pago_key: pagoKey, fecha_vencimiento: venc, fecha_programada: nueva },
+          { onConflict: 'pago_key,fecha_vencimiento' }).select('id'))
+      }
+      // Cambiar el día de pago de aquí en adelante. Para no mover lo ya pagado, el pago viejo
+      // termina el día anterior y se crea uno igual que empieza en la nueva fecha.
+      case 'cambiar_dia': {
+        const id = String(b.id ?? '')
+        const desde = String(b.fecha ?? '')
+        if (!id || id.includes(':') || !fechaOk(desde)) throw new Error('Este día sale solo (nómina o deuda): cámbialo en su origen')
+        const { data: p, error } = await sb.from('cal_pagos').select('*').eq('id', id).single()
+        if (error || !p) throw new Error('No se encontró el pago')
+        const d = new Date(desde + 'T12:00:00Z')
+        const { id: _i, created_at: _c, ...resto } = p as Record<string, unknown>; void _i; void _c
+        const montoHoy = ((p.historial_monto ?? []) as { desde: string; monto: number }[])
+          .filter(x => x.desde <= desde).sort((x, y) => x.desde.localeCompare(y.desde)).pop()?.monto ?? p.monto
+        const nuevo = {
+          ...resto, fecha_inicio: desde, monto: montoHoy, historial_monto: [],
+          dia_mes: ['mensual', 'bimestral', 'anual'].includes(p.frecuencia) ? d.getUTCDate() : p.dia_mes,
+          dia_semana: p.frecuencia === 'semanal' ? d.getUTCDay() : p.dia_semana,
+          mes: p.frecuencia === 'anual' ? d.getUTCMonth() + 1 : p.mes,
+        }
+        // el pago viejo termina antes del vencimiento que se está moviendo (así no queda duplicado ni "vencido")
+        const corte = fechaOk(venc) && venc < desde ? venc : desde
+        const r1 = await sb.from('cal_pagos').update({ fecha_fin: sumarDias(corte, -1) }).eq('id', id).select('id')
+        if (r1.error) throw new Error(r1.error.message)
+        return ok(await sb.from('cal_pagos').insert(nuevo).select('id'))
+      }
       case 'nuevo_pago':
       case 'editar_pago': {
         const campos = ['ambito', 'nombre', 'categoria', 'sucursal', 'tipo_monto', 'monto', 'moneda', 'frecuencia', 'cada_n', 'dia_mes', 'dia_semana', 'mes', 'dia_meta', 'fecha_inicio', 'fecha_fin', 'obligatorio', 'prioridad', 'desglose', 'notas']

@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.9.3 (30 nov 2026)
+- Calendario: "¿Cuándo lo pagas?" en cada pago para moverlo "solo esta vez" o "de aquí en adelante" (lo ya pagado no se mueve). Aclaración de qué hace "Omitir este". Requiere calendario_3_mover_fechas.sql.
+
 ## v2.9.2 (30 nov 2026)
 - Celular del administrador: el botón del centro de la barra ahora es "Gasto" (registro rápido personal). Venta sigue en el menú.
 - Calendario más tranquilo: arriba "Hoy" y "Mañana" con lo que toca pagar; semana, mes y pendientes de días pasados en chiquito. Deudas como "Poniéndome al corriente" con porcentaje de avance.

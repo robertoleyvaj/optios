@@ -40,6 +40,7 @@ export type Ocurrencia = {
   monto: number | null
   monto_pagado: number | null
   fecha_pago: string | null
+  fecha_programada?: string | null   // "lo pago otro día": mueve SOLO este vencimiento
   desglose: Linea[] | null
   notas: string | null
 }
@@ -68,7 +69,10 @@ export type Item = {
   nombre: string
   categoria: string | null
   sucursal: string | null
-  fecha: string               // vencimiento programado
+  fecha: string               // fecha en que toca (la reprogramada si se movió)
+  fechaOriginal: string        // vencimiento original (llave; nunca cambia)
+  movido: boolean
+  frecuencia: Frecuencia
   fechaMeta: string | null    // "me gusta pagarlo antes de…"
   moneda: 'MXN' | 'USD'
   montoOriginal: number       // en su moneda
@@ -181,18 +185,20 @@ export function generar(e: Entrada): Item[] {
   for (const p of e.pagos) {
     if (!p.activo) continue
     const presupuesto = p.categoria === 'presupuesto'
-    for (const f of fechasEntre(p, presupuesto ? e.desde : atras, e.hasta)) {
-      const key = `${p.id}|${f}`
+    for (const f0 of fechasEntre(p, presupuesto ? e.desde : atras, e.hasta)) {
+      const key = `${p.id}|${f0}`
       const o = occ.get(key)
+      const f = o?.fecha_programada || f0          // si se movió, cuenta en su nueva fecha
       const estado = estadoDe(o, f)
       // Fuera del rango solo interesan los vencidos sin pagar (no los presupuestos)
       if (f < e.desde && (presupuesto || estado !== 'vencido')) continue
+      if (f > e.hasta) continue
       const auto = p.auto_origen && e.montoAuto ? e.montoAuto(p, f) : null
       const base = o?.monto ?? auto ?? montoEn(p, f)
       const y = Number(f.slice(0, 4)), m = Number(f.slice(5, 7)) - 1
       items.push({
         key, pagoKey: p.id, origen: p.origen ?? 'pago', ambito: p.ambito, nombre: p.nombre, categoria: p.categoria, sucursal: p.sucursal,
-        fecha: f, fechaMeta: p.dia_meta ? fechaMes(y, m, p.dia_meta) : null,
+        fecha: f, fechaOriginal: f0, movido: f !== f0, frecuencia: p.frecuencia, fechaMeta: p.dia_meta ? fechaMes(y, m, p.dia_meta) : null,
         moneda: p.moneda, montoOriginal: base, monto: p.moneda === 'USD' ? base * e.tc : base,
         estimado: (p.tipo_monto === 'estimado' || p.tipo_monto === 'variable') && o?.monto == null && !(o?.estado === 'pagado'),
         obligatorio: p.obligatorio, prioridad: p.prioridad, estado,
@@ -216,8 +222,9 @@ export function generar(e: Entrada): Item[] {
       historial_monto: [], desglose: [], notas: d.meta, origen: 'deuda',
     }
     const fechas = fechasEntre(virt, d.fecha_inicio, e.hasta)
-    for (const f of fechas) {
-      const o = occ.get(`${key0}|${f}`)
+    for (const f0 of fechas) {
+      const o = occ.get(`${key0}|${f0}`)
+      const f = o?.fecha_programada || f0
       const estado = estadoDe(o, f)
       let monto: number
       if (o?.estado === 'pagado' || o?.estado === 'parcial') monto = Number(o.monto_pagado ?? o.monto ?? d.abono)
@@ -230,8 +237,8 @@ export function generar(e: Entrada): Item[] {
       if (f < atras) continue
       if (f < e.desde && estado !== 'vencido') continue
       items.push({
-        key: `${key0}|${f}`, pagoKey: key0, origen: 'deuda', ambito: d.ambito, nombre: virt.nombre, categoria: 'deuda', sucursal: d.sucursal,
-        fecha: f, fechaMeta: null, moneda: 'MXN', montoOriginal: monto, monto, estimado: false, obligatorio: true, prioridad: 1, estado,
+        key: `${key0}|${f0}`, pagoKey: key0, origen: 'deuda', ambito: d.ambito, nombre: virt.nombre, categoria: 'deuda', sucursal: d.sucursal,
+        fecha: f, fechaOriginal: f0, movido: f !== f0, frecuencia: 'mensual', fechaMeta: null, moneda: 'MXN', montoOriginal: monto, monto, estimado: false, obligatorio: true, prioridad: 1, estado,
         montoPagado: o?.monto_pagado ?? null, fechaPago: o?.fecha_pago ?? null, desglose: [], notas: d.meta, presupuesto: false,
         cambiado: o?.monto != null,
       })
