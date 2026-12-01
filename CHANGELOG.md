@@ -2,6 +2,10 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.9.2 (30 nov 2026)
+- Celular del administrador: el botón del centro de la barra ahora es "Gasto" (registro rápido personal). Venta sigue en el menú.
+- Calendario más tranquilo: arriba "Hoy" y "Mañana" con lo que toca pagar; semana, mes y pendientes de días pasados en chiquito. Deudas como "Poniéndome al corriente" con porcentaje de avance.
+
 ## v2.9.1 (30 nov 2026)
 - Calendario: el check ya no marca pagado con un solo toque; abre la ventana para confirmar (monto, fecha, nota). "Ya pagados" se ve abierto para quitarlo si fue error. Botón "Gasto personal" arriba en computadora. Finanzas del mes visto. Nómina sin etiqueta "estimado" ni sucursal "Todas".
 

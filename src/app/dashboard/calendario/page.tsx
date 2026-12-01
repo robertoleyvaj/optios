@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Check, Plus, X, ChevronLeft, ChevronRight, AlertTriangle, Loader2, Eye, EyeOff, TrendingDown, Wallet } from 'lucide-react'
+import { Check, Plus, X, ChevronLeft, ChevronRight, Loader2, Eye, EyeOff, TrendingDown, Wallet } from 'lucide-react'
 import { inicioSemana, sumarDias, pendiente, restante, type Item } from '@/lib/calendario/motor'
 
 type Tab = 'general' | 'optica' | 'personal'
@@ -68,9 +68,15 @@ function Calendario() {
     const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Tijuana' })
     const m = hoy.slice(0, 7)
     setMes(m); cargar(m)
-    if (sp.get('registrar')) { setTab('personal'); setRegistro(true) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // ?registrar=1 (botón "Gasto" de la barra de abajo): abre el registro rápido, aunque ya estés aquí
+  const registrarParam = sp.get('registrar')
+  useEffect(() => {
+    if (!registrarParam) return
+    setRegistro(true)
+    window.history.replaceState(null, '', '/dashboard/calendario')
+  }, [registrarParam])
 
   const moverMes = (k: number) => {
     const [y, m] = mes.split('-').map(Number)
@@ -104,7 +110,8 @@ function Calendario() {
     return {
       hoy, vencidos, totVencidos: suma(vencidos),
       hoyL: pend.filter(i => i.fecha === hoy), totHoy: suma(pend.filter(i => i.fecha === hoy)),
-      semana: pend.filter(i => i.fecha > hoy && i.fecha <= semFin), totSemana: suma(pend.filter(i => i.fecha >= hoy && i.fecha <= semFin)),
+      mananaL: pend.filter(i => i.fecha === sumarDias(hoy, 1)), totManana: suma(pend.filter(i => i.fecha === sumarDias(hoy, 1))),
+      semana: pend.filter(i => i.fecha > sumarDias(hoy, 1) && i.fecha <= semFin), totSemana: suma(pend.filter(i => i.fecha >= hoy && i.fecha <= semFin)),
       proxima: pend.filter(i => i.fecha >= prox && i.fecha <= proxFin), totProxima: suma(pend.filter(i => i.fecha >= prox && i.fecha <= proxFin)),
       resto: pagables.filter(i => i.fecha > proxFin && i.fecha <= fin && pendiente(i)),
       pagados: delMes.filter(i => i.estado === 'pagado' || i.estado === 'parcial'),
@@ -149,20 +156,23 @@ function Calendario() {
 
       {d && calc && (
         <>
-          {/* Totales */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4">
-            <Kpi titulo="Vencidos" valor={calc.totVencidos} sub={`${calc.vencidos.length} pago${calc.vencidos.length === 1 ? '' : 's'}`} rojo={calc.vencidos.length > 0} />
-            <Kpi titulo={`Hoy · ${fechaCorta(calc.hoy)}`} valor={calc.totHoy} sub={calc.hoyL.map(i => i.nombre).slice(0, 2).join(', ') || 'Nada hoy'} />
-            <Kpi titulo="Esta semana" valor={calc.totSemana} sub="pendiente" />
-            <Kpi titulo="Próxima semana" valor={calc.totProxima} sub="pendiente" />
-            <Kpi titulo={`Total de ${MESES[mm - 1]}`} valor={calc.totalMes} sub={`${$(calc.estimadoMes)} estimado · ${$(calc.pagadoMes)} pagado`} />
+          {/* Lo que toca: hoy y mañana primero */}
+          <div className="grid sm:grid-cols-2 gap-3 mb-3">
+            <Dia titulo="Hoy" fecha={calc.hoy} items={calc.hoyL} total={calc.totHoy} onSel={setSel} principal />
+            <Dia titulo="Mañana" fecha={sumarDias(calc.hoy, 1)} items={calc.mananaL} total={calc.totManana} onSel={setSel} />
+          </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 px-1 mb-4 text-[12.5px] text-zinc-500">
+            <span>Esta semana <b className="font-semibold text-zinc-800 tabular-nums">{$(calc.totSemana)}</b></span>
+            <span>Próxima <b className="font-semibold text-zinc-800 tabular-nums">{$(calc.totProxima)}</b></span>
+            <span className="capitalize">{MESES[mm - 1]} <b className="font-semibold text-zinc-800 tabular-nums">{$(calc.totalMes)}</b> · {$(calc.pagadoMes)} pagado</span>
+            {calc.vencidos.length > 0 && <span>Pendiente de días pasados <b className="font-semibold text-amber-700 tabular-nums">{$(calc.totVencidos)}</b></span>}
           </div>
 
           <div className="grid lg:grid-cols-[1.6fr_1fr] gap-4">
             {/* Lista */}
             <div className="bg-white border border-zinc-200 rounded-2xl overflow-hidden">
-              <Grupo titulo="Vencidos" rojo items={calc.vencidos} onSel={setSel} onCheck={pagarRapido} />
-              <Grupo titulo={`Hoy · ${fechaLarga(calc.hoy)}`} items={calc.hoyL} onSel={setSel} onCheck={pagarRapido} vacio="Nada que pagar hoy" />
+              <Grupo titulo="De días pasados" rojo items={calc.vencidos} onSel={setSel} onCheck={pagarRapido} />
+              
               <PorDia titulo="Esta semana" items={calc.semana} onSel={setSel} onCheck={pagarRapido} />
               <PorDia titulo="Próxima semana" items={calc.proxima} onSel={setSel} onCheck={pagarRapido} />
               <Grupo titulo={`Resto de ${MESES[mm - 1]}`} items={calc.resto} onSel={setSel} onCheck={pagarRapido} conFecha />
@@ -245,6 +255,27 @@ function Kpi({ titulo, valor, sub, rojo }: { titulo: string; valor: number; sub:
   )
 }
 
+function Dia({ titulo, fecha, items, total, onSel, principal }: { titulo: string; fecha: string; items: Item[]; total: number; onSel: (i: Item) => void; principal?: boolean }) {
+  return (
+    <section className={`rounded-2xl p-4 ${principal ? 'bg-[#0B0E14] text-white' : 'bg-white border border-zinc-200'}`}>
+      <div className="flex items-baseline justify-between">
+        <p className={`text-[13px] ${principal ? 'text-white/60' : 'text-zinc-500'}`}><span className={`font-semibold ${principal ? 'text-white' : 'text-zinc-900'}`}>{titulo}</span> · <span className="capitalize">{fechaLarga(fecha)}</span></p>
+        <p className="text-[22px] font-semibold tabular-nums tracking-tight">{items.length ? $(total) : ''}</p>
+      </div>
+      {items.length === 0 ? <p className={`text-[13.5px] mt-2 ${principal ? 'text-white/60' : 'text-zinc-400'}`}>Nada que pagar. Tranquilo.</p> : (
+        <div className="mt-2 space-y-0.5">
+          {items.map(i => (
+            <button key={i.key} onClick={() => onSel(i)} className={`w-full flex justify-between gap-3 py-1.5 text-[14px] text-left ${principal ? 'hover:text-white/80' : 'hover:text-zinc-600'}`}>
+              <span className="truncate">{i.nombre}{i.ambito === 'personal' ? <span className={`ml-1.5 text-[11px] ${principal ? 'text-white/50' : 'text-zinc-400'}`}>personal</span> : null}</span>
+              <span className="tabular-nums flex-none">{i.moneda === 'USD' ? `US$${i.montoOriginal}` : $(restante(i))}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
 function Fila({ color, t, v }: { color: string; t: string; v: number }) {
   return <p className="flex justify-between text-[13px] py-1"><span className="flex items-center gap-2"><i className="w-2 h-2 rounded-full" style={{ background: color }} />{t}</span><b className="font-semibold tabular-nums">{$(v)}</b></p>
 }
@@ -253,7 +284,7 @@ function Renglon({ i, onSel, onCheck, conFecha }: { i: Item; onSel: (i: Item) =>
   const pagado = i.estado === 'pagado'
   const detalle = [
     conFecha ? fechaLarga(i.fecha) : null,
-    i.estado === 'vencido' ? `Venció ${fechaCorta(i.fecha)}` : null,
+    i.estado === 'vencido' ? `Era el ${fechaCorta(i.fecha)}` : null,
     i.fechaMeta && !pagado ? `Meta: antes del ${fechaCorta(i.fechaMeta)}` : null,
     i.sucursal && i.sucursal !== 'General' ? i.sucursal : null,
     i.ambito === 'personal' ? 'Personal' : null,
@@ -262,7 +293,7 @@ function Renglon({ i, onSel, onCheck, conFecha }: { i: Item; onSel: (i: Item) =>
   return (
     <div className="flex items-center gap-3 px-4 py-2.5 border-t border-zinc-100 hover:bg-zinc-50/60">
       <button onClick={() => onCheck(i)} aria-label={pagado ? 'Quitar pagado' : 'Marcar pagado'}
-        className={`w-5 h-5 rounded-md border-[1.5px] flex items-center justify-center flex-none transition ${pagado ? 'bg-[#0D9488] border-[#0D9488]' : i.estado === 'vencido' ? 'border-red-300' : 'border-zinc-300'}`}>
+        className={`w-5 h-5 rounded-md border-[1.5px] flex items-center justify-center flex-none transition ${pagado ? 'bg-[#0D9488] border-[#0D9488]' : i.estado === 'vencido' ? 'border-amber-300' : 'border-zinc-300'}`}>
         {pagado && <Check className="w-3.5 h-3.5 text-white" strokeWidth={3} />}
       </button>
       <button onClick={() => onSel(i)} className="flex-1 min-w-0 text-left">
@@ -288,8 +319,8 @@ function Grupo({ titulo, items, onSel, onCheck, rojo, vacio, conFecha, plegado }
   if (!items.length && !vacio) return null
   return (
     <div>
-      <button onClick={() => setAbierto(!abierto)} className={`w-full flex justify-between items-center px-4 pt-3 pb-1.5 text-[11px] uppercase tracking-wider ${rojo ? 'text-red-600' : 'text-zinc-500'}`}>
-        <span className="flex items-center gap-1">{rojo && <AlertTriangle className="w-3.5 h-3.5" />}{titulo}</span>
+      <button onClick={() => setAbierto(!abierto)} className={`w-full flex justify-between items-center px-4 pt-3 pb-1.5 text-[11px] uppercase tracking-wider ${rojo ? 'text-amber-700' : 'text-zinc-500'}`}>
+        <span className="flex items-center gap-1">{titulo}</span>
         <span className="normal-case tracking-normal">{items.length ? $(items.reduce((s, i) => s + (i.estado === 'pagado' ? Number(i.montoPagado ?? i.monto) : restante(i)), 0)) : ''}</span>
       </button>
       {abierto && (items.length ? items.map(i => <Renglon key={i.key} i={i} onSel={onSel} onCheck={onCheck} conFecha={conFecha} />)
@@ -478,16 +509,16 @@ function Deudas({ deudas, onCambio }: { deudas: DeudaV[]; onCambio: () => void }
   if (!deudas.length) return null
   return (
     <section className="bg-white border border-zinc-200 rounded-2xl p-4">
-      <h3 className="text-[13.5px] font-semibold mb-3 flex items-center gap-1.5"><TrendingDown className="w-4 h-4 text-[#0D9488]" />Deudas</h3>
+      <h3 className="text-[13.5px] font-semibold mb-3 flex items-center gap-1.5"><TrendingDown className="w-4 h-4 text-[#0D9488]" />Poniéndome al corriente</h3>
       {deudas.map(x => {
         const pct = Math.min(100, (x.abonado / Math.max(1, x.saldo_inicial)) * 100)
         const meses = x.saldo > 0 ? Math.ceil(x.saldo / x.abono) : 0
         return (
           <div key={x.id} className="mb-3.5 last:mb-0">
-            <div className="flex justify-between text-[13px]"><span className="font-medium">{x.nombre}</span><span className="tabular-nums">{$(x.saldo)}</span></div>
+            <div className="flex justify-between text-[13px]"><span className="font-medium">{x.nombre}</span><span className="tabular-nums text-[#0D9488] font-semibold">{Math.round(pct)}%</span></div>
             <div className="h-2 rounded-full bg-zinc-100 mt-1.5 overflow-hidden"><i className="block h-full bg-[#0D9488] transition-all" style={{ width: `${pct}%` }} /></div>
             <div className="flex justify-between text-[11.5px] text-zinc-500 mt-1">
-              <span>{x.saldo <= 0 ? '¡Liquidada!' : `${$(x.abono)} el día ${x.dia_abono} · ${meses} ${meses === 1 ? 'abono' : 'abonos'} más`}{x.meta ? ` · ${x.meta}` : ''}</span>
+              <span>{x.saldo <= 0 ? '¡Liquidada!' : `${meses} ${meses === 1 ? 'abono' : 'abonos'} de ${$(x.abono)} · quedan ${$(x.saldo)}`}{x.meta ? ` · ${x.meta}` : ''}</span>
               {x.saldo > 0 ? <button onClick={() => { setAbono(x); setMonto('') }} className="text-[#0D9488] font-medium">Abono extra</button>
                 : <button onClick={async () => { await post({ accion: 'cerrar_deuda', id: x.id }); onCambio() }} className="text-zinc-500">Archivar</button>}
             </div>

@@ -5,10 +5,10 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { useEscribiendo } from '@/hooks/useEscribiendo'
-import { LayoutDashboard, FolderOpen, Plus, FlaskConical, Menu, Package, Home, ClipboardList, ListChecks } from 'lucide-react'
+import { LayoutDashboard, FolderOpen, Plus, FlaskConical, Menu, Package, Home, ClipboardList, ListChecks, Wallet } from 'lucide-react'
 
 type Rol = 'administrador' | 'gerente' | 'vendedor' | 'repartidor' | 'web'
-type Item = { href: string; label: string; icon: React.ElementType; principal?: boolean; exacto?: boolean }
+type Item = { href: string; label: string; icon: React.ElementType; principal?: boolean; exacto?: boolean; match?: string }
 
 const ITEMS: Record<Rol, Item[]> = {
   administrador: [
@@ -32,6 +32,11 @@ const ITEMS: Record<Rol, Item[]> = {
 }
 ITEMS.gerente = ITEMS.administrador
 ITEMS.vendedor = ITEMS.administrador
+// Rob (administrador) casi no vende desde el celular: el botón del centro es "Gasto"
+// (registro rápido de gasto personal en el Calendario de pagos). Venta sigue en el menú.
+ITEMS.administrador = ITEMS.administrador.map(it => it.principal
+  ? { href: '/dashboard/calendario?registrar=1', label: 'Gasto', icon: Wallet, principal: true, match: '/dashboard/calendario' }
+  : it)
 
 export default function BottomNav({ onMas, menuAbierto }: { onMas: () => void; menuAbierto: boolean }) {
   const pathname = usePathname()
@@ -42,7 +47,7 @@ export default function BottomNav({ onMas, menuAbierto }: { onMas: () => void; m
   }, [])
 
   const items = ITEMS[rol] ?? ITEMS.vendedor
-  const activo = (it: Item) => it.exacto ? pathname === it.href : (pathname === it.href || pathname.startsWith(it.href + '/'))
+  const activo = (it: Item) => { const h = it.match ?? it.href; return it.exacto ? pathname === h : (pathname === h || pathname.startsWith(h + '/')) }
 
   return (
     <nav
