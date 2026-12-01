@@ -86,8 +86,10 @@ export async function GET(req: NextRequest) {
     const items = generar({ pagos, deudas, ocurrencias, tc, hoy, desde, hasta, montoAuto })
 
     // Lo realmente registrado en Finanzas en el periodo (solo lectura, para comparar)
+    const fdesde = fechaOk(sp.get('fdesde')) ? sp.get('fdesde')! : desde
+    const fhasta = fechaOk(sp.get('fhasta')) ? sp.get('fhasta')! : hasta
     const { data: fin } = await sb.from('gastos').select('monto, sucursal, categoria, metodo_pago')
-      .gte('fecha', desde).lte('fecha', hasta)
+      .gte('fecha', fdesde).lte('fecha', fhasta)
       .or('es_caja.is.null,es_caja.eq.false').neq('categoria', 'retiro_admin')
     const finanzas = { total: 0, porSucursal: {} as Record<string, number> }
     for (const r of fin ?? []) {

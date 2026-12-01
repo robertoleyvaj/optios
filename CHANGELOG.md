@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.9.1 (30 nov 2026)
+- Calendario: el check ya no marca pagado con un solo toque; abre la ventana para confirmar (monto, fecha, nota). "Ya pagados" se ve abierto para quitarlo si fue error. Botón "Gasto personal" arriba en computadora. Finanzas del mes visto. Nómina sin etiqueta "estimado" ni sucursal "Todas".
+
 ## v2.9.0 (30 nov 2026)
 - **Calendario de pagos** (solo administrador): Finanzas y reportes → Calendario de pagos. General / Ópticas / Personal: vencidos, hoy, semana, próxima semana y mes; check de pagado; monto "solo este mes" o "de aquí en adelante"; nómina automática desde el perfil (con prima dominical y adicionales); comisiones calculadas con las ventas; deudas con abonos; gastos e ingresos personales con registro rápido y conceptos discretos. Módulo aparte: no toca Finanzas, Caja ni Ventas. Requiere calendario_1_tablas.sql y calendario_2_datos.sql.
 

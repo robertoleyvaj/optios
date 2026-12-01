@@ -55,7 +55,8 @@ function Calendario() {
       const sem = inicioSemana(hoy)
       const desde = ini < sem ? ini : sem
       const hasta = fin > sumarDias(sem, 13) ? fin : sumarDias(sem, 13)
-      const r = await fetch(`/api/calendario?desde=${desde}&hasta=${hasta}`, { cache: 'no-store' })
+      const r = await fetch(`/api/calendario?desde=${desde}&hasta=${hasta}&fdesde=${ini}&fhasta=${fin}`, { cache: 'no-store' })
+      if (r.status === 401 || r.status === 403) { setError('Este apartado es solo del administrador.'); setD(null); setCargando(false); return }
       const j = await r.json()
       if (!j.ok) { setError(j.sinTablas ? 'Falta correr el SQL calendario_1_tablas.sql en Supabase.' : (j.error || 'No se pudo cargar')); setD(null) }
       else setD(j)
@@ -114,13 +115,8 @@ function Calendario() {
     }
   }, [d, tab, mes])
 
-  const pagarRapido = async (i: Item) => {
-    try {
-      if (i.estado === 'pagado') await post({ accion: 'desmarcar', pago_key: i.pagoKey, fecha_vencimiento: i.fecha })
-      else await post({ accion: 'pagar', pago_key: i.pagoKey, fecha_vencimiento: i.fecha, monto_pagado: Math.round(i.monto * 100) / 100 })
-      recargar()
-    } catch (e) { setError(e instanceof Error ? e.message : 'Error') }
-  }
+  // El check NO paga con un solo toque (era fácil picarle sin querer): abre la ventana para confirmar
+  const pagarRapido = (i: Item) => setSel(i)
 
   const [ym, mm] = mes ? mes.split('-').map(Number) : [0, 0]
   const titMes = mes ? `${MESES[mm - 1]} ${ym}` : ''
@@ -138,10 +134,13 @@ function Calendario() {
             </span>
           </h1>
         </div>
+        <div className="flex items-center gap-2">
+        <button onClick={() => setRegistro(true)} className="hidden lg:flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B0E14] text-white text-[13px] font-semibold"><Plus className="w-4 h-4" />Gasto personal</button>
         <div className="inline-flex bg-zinc-100 rounded-xl p-1 text-[13px]">
           {([['general', 'General'], ['optica', 'Ópticas'], ['personal', 'Personal']] as [Tab, string][]).map(([k, t]) => (
             <button key={k} onClick={() => setTab(k)} className={`px-4 py-1.5 rounded-lg transition ${tab === k ? 'bg-white shadow-sm font-semibold text-zinc-900' : 'text-zinc-500'}`}>{t}</button>
           ))}
+        </div>
         </div>
       </div>
 
@@ -167,7 +166,7 @@ function Calendario() {
               <PorDia titulo="Esta semana" items={calc.semana} onSel={setSel} onCheck={pagarRapido} />
               <PorDia titulo="Próxima semana" items={calc.proxima} onSel={setSel} onCheck={pagarRapido} />
               <Grupo titulo={`Resto de ${MESES[mm - 1]}`} items={calc.resto} onSel={setSel} onCheck={pagarRapido} conFecha />
-              <Grupo titulo="Ya pagados este mes" items={calc.pagados} onSel={setSel} onCheck={pagarRapido} conFecha plegado />
+              <Grupo titulo="Ya pagados este mes · toca para ver o quitar" items={calc.pagados} onSel={setSel} onCheck={pagarRapido} conFecha />
               <div className="flex gap-2 p-3 border-t border-zinc-100">
                 <button onClick={() => setNuevo(true)} className="flex-1 py-2.5 rounded-xl border border-dashed border-zinc-300 text-[13px] text-zinc-700 hover:bg-zinc-50 flex items-center justify-center gap-1"><Plus className="w-4 h-4" />Nuevo pago</button>
                 <button onClick={() => setNuevaDeuda(true)} className="flex-1 py-2.5 rounded-xl border border-dashed border-zinc-300 text-[13px] text-zinc-700 hover:bg-zinc-50 flex items-center justify-center gap-1"><Plus className="w-4 h-4" />Nueva deuda</button>
@@ -187,7 +186,7 @@ function Calendario() {
                     <i style={{ width: `${(calc.personalMes / Math.max(1, calc.opticasMes + calc.personalMes)) * 100}%`, background: '#8B5CF6' }} />
                   </div>
                   <p className="text-[12.5px] text-zinc-500 leading-relaxed">Tu salario mínimo sugerido: <b className="text-zinc-900">{$(calc.personalMes)}</b> al mes (lo que suman tus gastos personales).</p>
-                  <p className="text-[12px] text-zinc-400 mt-2">Registrado en Finanzas en este periodo: {$(d.finanzas.total)}</p>
+                  <p className="text-[12px] text-zinc-400 mt-2">Registrado en Finanzas en {MESES[mm - 1]}: {$(d.finanzas.total)}</p>
                 </section>
               )}
 
@@ -221,7 +220,7 @@ function Calendario() {
       {/* Botón rápido de gasto personal */}
       {d && (tab === 'personal' || tab === 'general') && (
         <button onClick={() => setRegistro(true)}
-          className="fixed right-5 z-30 flex items-center gap-2 px-5 py-3.5 rounded-full bg-[#0B0E14] text-white text-[14px] font-semibold shadow-lg active:scale-95 transition lg:bottom-6"
+          className="lg:hidden fixed right-5 z-30 flex items-center gap-2 px-5 py-3.5 rounded-full bg-[#0B0E14] text-white text-[14px] font-semibold shadow-lg active:scale-95 transition"
           style={{ bottom: 'calc(env(safe-area-inset-bottom) + 84px)' }}>
           <Plus className="w-4 h-4" /> Gasto personal
         </button>

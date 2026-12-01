@@ -194,7 +194,7 @@ export function generar(e: Entrada): Item[] {
         key, pagoKey: p.id, origen: p.origen ?? 'pago', ambito: p.ambito, nombre: p.nombre, categoria: p.categoria, sucursal: p.sucursal,
         fecha: f, fechaMeta: p.dia_meta ? fechaMes(y, m, p.dia_meta) : null,
         moneda: p.moneda, montoOriginal: base, monto: p.moneda === 'USD' ? base * e.tc : base,
-        estimado: p.tipo_monto !== 'fijo' && o?.monto == null && !(o?.estado === 'pagado'),
+        estimado: (p.tipo_monto === 'estimado' || p.tipo_monto === 'variable') && o?.monto == null && !(o?.estado === 'pagado'),
         obligatorio: p.obligatorio, prioridad: p.prioridad, estado,
         montoPagado: o?.monto_pagado ?? null, fechaPago: o?.fecha_pago ?? null,
         desglose: o?.desglose ?? p.desglose ?? [], notas: o?.notas ?? p.notas, presupuesto,
@@ -271,7 +271,7 @@ export function pagoNomina(u: Empleado, inicio: string): Pago | null {
   const total = Math.round(desglose.reduce((s, l) => s + l.monto, 0) * 100) / 100
   const corto = (u.apodo || '').trim() || u.nombre.split(' ').slice(0, 1).join(' ')
   return {
-    id: `nomina:${u.id}`, ambito: 'optica', nombre: `Nómina ${corto}`, categoria: 'nomina', sucursal: u.sucursal || 'General',
+    id: `nomina:${u.id}`, ambito: 'optica', nombre: `Nómina ${corto}`, categoria: 'nomina', sucursal: !u.sucursal || u.sucursal === 'Todas' ? 'General' : u.sucursal,
     tipo_monto: 'calculado', monto: total, moneda: 'MXN', frecuencia: 'semanal', cada_n: 1, dia_mes: null, dia_semana: ds, mes: null,
     dia_meta: null, fecha_inicio: inicio, fecha_fin: null, obligatorio: true, prioridad: 1, activo: true, auto_origen: null,
     historial_monto: [], desglose, notas: 'Sale del perfil del empleado', origen: 'nomina',
