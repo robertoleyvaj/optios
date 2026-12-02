@@ -70,7 +70,7 @@ export function usePagos(mes: string) {
       const sem = inicioSemana(hoy)
       const desde = ini < sem ? ini : sem
       const hasta = fin > sumarDias(sem, 13) ? fin : sumarDias(sem, 13)
-      const r = await fetch(`/api/calendario?desde=${desde}&hasta=${hasta}&fdesde=${ini}&fhasta=${fin}`, { cache: 'no-store' })
+      const r = await fetch(`/api/calendario?desde=${desde}&hasta=${hasta}&fdesde=${desde}&fhasta=${fin}`, { cache: 'no-store' })
       if (r.status === 401 || r.status === 403) { setError('Este apartado es solo del administrador.'); setD(null); setCargando(false); return }
       const j = await r.json()
       if (!j.ok) { setError(j.sinTablas ? 'Falta correr el SQL del calendario en Supabase.' : (j.error || 'No se pudo cargar')); setD(null) }
@@ -596,3 +596,73 @@ export function movimientos(d: Datos, desde: string, hasta: string): Mvto[] {
   return out.sort((a, b) => b.fecha.localeCompare(a.fecha))
 }
 export function sumar(l: Mvto[], tipo: Mvto['tipo']) { return l.filter(x => x.tipo === tipo).reduce((s, x) => s + x.monto, 0) }
+
+// ── Íconos y gráficas ────────────────────────────────────────────
+export function iconoDe(i: Pick<Item, 'nombre' | 'categoria' | 'origen' | 'ambito'>): string {
+  const n = i.nombre.toLowerCase(), c = (i.categoria || '').toLowerCase()
+  if (i.origen === 'nomina' || c === 'nomina' || n.startsWith('aguinaldo')) return '👤'
+  if (i.origen === 'deuda') return '📉'
+  if (/agua|cespt/.test(n)) return '💧'
+  if (/cfe/.test(n)) return '⚡'
+  if (/telnor|izzi/.test(n)) return '📶'
+  if (c === 'renta' || n.includes('renta')) return i.ambito === 'personal' ? '🏡' : '🏠'
+  if (c === 'comisiones') return '⭐'
+  if (c === 'suscripciones') return '🔁'
+  if (c === 'marketing') return '📣'
+  if (c === 'escuela') return '🎒'
+  if (c === 'seguros') return '🛡️'
+  if (c === 'cuotas') return '🤝'
+  return '💳'
+}
+export const ICONO_CAT: Record<string, string> = {
+  nomina: '👤', renta: '🏠', servicios: '💡', proveedores: '📦', bonos_comisiones: '⭐', limpieza: '🧽', marketing: '📣',
+  mantenimiento: '🔧', papeleria: '📎', armazones: '👓', estuches: '💼', material: '🧰', lente_extra: '🔍', sprays: '🧴', otros: '•••', comision_terminal: '🏦',
+}
+
+// Anillo / dona en SVG. partes: [valor, color]
+export function Dona({ partes, size = 96, grosor = 7, fondo = '#f0f0f2', children }: { partes: [number, string][]; size?: number; grosor?: number; fondo?: string; children?: React.ReactNode }) {
+  const total = partes.reduce((s, p) => s + p[0], 0)
+  const r = 15.9155, C = 100
+  let acc = 0
+  return (
+    <div className="relative flex-none" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 42 42" width={size} height={size} className="-rotate-90">
+        <circle cx="21" cy="21" r={r} fill="none" stroke={fondo} strokeWidth={grosor} />
+        {total > 0 && partes.map(([v, col], k) => {
+          const len = (v / total) * C
+          const el = <circle key={k} cx="21" cy="21" r={r} fill="none" stroke={col} strokeWidth={grosor} strokeDasharray={`${Math.max(0, len - (partes.length > 1 ? 0.8 : 0))} ${C}`} strokeDashoffset={-acc} />
+          acc += len
+          return el
+        })}
+      </svg>
+      {children && <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>}
+    </div>
+  )
+}
+
+export function FilaPago({ i, onSel }: { i: Item; onSel: (i: Item) => void }) {
+  const pagado = i.estado === 'pagado'
+  const sub = [
+    i.estado === 'vencido' ? `Era el ${fechaCorta(i.fecha)}` : null,
+    i.movido ? `Movido del ${fechaCorta(i.fechaOriginal)}` : null,
+    i.fechaMeta && !pagado ? `Meta: antes del ${fechaCorta(i.fechaMeta)}` : null,
+    i.sucursal && i.sucursal !== 'General' ? i.sucursal : null,
+    i.ambito === 'personal' ? 'Personal' : null,
+    i.estado === 'parcial' ? `Abonado ${$(Number(i.montoPagado ?? 0))}` : null,
+  ].filter(Boolean).join(' · ')
+  return (
+    <button onClick={() => onSel(i)} className={`w-full flex items-center gap-3 py-2.5 text-left active:scale-[.99] transition-transform ${pagado ? 'opacity-45' : ''}`}>
+      <span className={`w-9 h-9 rounded-xl flex items-center justify-center text-[16px] flex-none ${pagado ? 'bg-zinc-100' : i.ambito === 'personal' ? 'bg-violet-50' : 'bg-teal-50'}`}>{pagado ? '✓' : iconoDe(i)}</span>
+      <span className="flex-1 min-w-0">
+        <span className={`block text-[14.5px] truncate ${pagado ? 'line-through' : ''}`}>{i.nombre}</span>
+        {sub && <span className={`block text-[11.5px] truncate ${i.estado === 'vencido' ? 'text-amber-700' : 'text-zinc-400'}`}>{sub}</span>}
+      </span>
+      <span className="text-right flex-none">
+        <span className="block text-[14.5px] font-semibold tabular-nums">{i.moneda === 'USD' ? `US$${i.montoOriginal.toLocaleString('es-MX')}` : $(pagado ? Number(i.montoPagado ?? i.monto) : restante(i))}</span>
+        {i.estimado && !pagado ? <span className="block text-[10.5px] text-amber-600">estimado</span> : i.gastoId ? <span className="block text-[10.5px] text-emerald-600">Finanzas</span> : null}
+      </span>
+    </button>
+  )
+}
+
+export const card = 'bg-white rounded-[20px] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] border border-zinc-100'

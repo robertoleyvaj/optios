@@ -1,20 +1,13 @@
 'use client'
-// Pagos · Resumen: hoy, semana o mes. Negocio (Finanzas) y personal, en qué se va y comparación con el mes pasado.
+// Pagos · Resumen: dona de en qué se fue, comparación con el mes pasado y lo personal con íconos.
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { inicioSemana, sumarDias } from '@/lib/calendario/motor'
-import { usePagos, movimientos, sumar, hoyTJ, finMes, MESES, $, CAT_LABEL, type Mvto } from '@/components/pagos/comun'
+import { usePagos, movimientos, sumar, hoyTJ, finMes, MESES, $, CAT_LABEL, ICONO_CAT, Dona, card } from '@/components/pagos/comun'
 
 type Periodo = 'hoy' | 'semana' | 'mes'
-
-function Barra({ t, v, max, color, extra }: { t: string; v: number; max: number; color: string; extra?: React.ReactNode }) {
-  return (
-    <div className="mb-2.5 text-[13px]">
-      <div className="flex justify-between gap-2"><span className="truncate">{t}{extra}</span><span className="tabular-nums flex-none">{$(v)}</span></div>
-      <div className="h-1.5 rounded-full bg-zinc-100 mt-1 overflow-hidden"><i className="block h-full" style={{ width: `${(v / Math.max(1, max)) * 100}%`, background: color }} /></div>
-    </div>
-  )
-}
+const COLORES = ['#0D9488', '#14B8A6', '#5EEAD4', '#0F766E', '#99F6E4']
+const MORADO = '#8B5CF6'
 
 export default function PagosResumen() {
   const hoy = hoyTJ()
@@ -26,52 +19,67 @@ export default function PagosResumen() {
   const { d: dPrev } = usePagos(periodo === 'mes' ? prevMes : '')
   const [verDisc, setVerDisc] = useState(false)
 
-  const rango = periodo === 'hoy' ? [hoy, hoy] : periodo === 'semana' ? [inicioSemana(hoy), sumarDias(inicioSemana(hoy), 6)] : [`${mes}-01`, finMes(mes)]
+  const [r0, r1] = periodo === 'hoy' ? [hoy, hoy] : periodo === 'semana' ? [inicioSemana(hoy), sumarDias(inicioSemana(hoy), 6)] : [`${mes}-01`, finMes(mes)]
   const r = useMemo(() => {
     if (!d) return null
-    const mov = movimientos(d, rango[0], rango[1])
-    const neg = mov.filter(x => x.tipo === 'negocio'), per = mov.filter(x => x.tipo === 'personal'), ing = mov.filter(x => x.tipo === 'ingreso')
-    // Negocio por categoría (de Finanzas)
+    const mov = movimientos(d, r0, r1)
+    const per = mov.filter(x => x.tipo === 'personal'), ing = mov.filter(x => x.tipo === 'ingreso')
     const porCat = new Map<string, number>()
-    for (const f of d.finanzasRows) if (f.fecha >= rango[0] && f.fecha <= rango[1]) porCat.set(f.categoria, (porCat.get(f.categoria) ?? 0) + Number(f.monto))
-    // Personal por concepto (los discretos van a "Otros")
+    for (const f of d.finanzasRows) if (f.fecha >= r0 && f.fecha <= r1) porCat.set(f.categoria, (porCat.get(f.categoria) ?? 0) + Number(f.monto))
+    const cats = [...porCat.entries()].sort((a, b) => b[1] - a[1])
     const porConc = new Map<string, { v: number; n: number }>()
     let disc = 0, discIng = 0
     for (const x of per) { if (x.discreto) { disc += x.monto; continue } const k = x.concepto.toUpperCase(); const a = porConc.get(k) ?? { v: 0, n: 0 }; a.v += x.monto; a.n++; porConc.set(k, a) }
     for (const x of ing) if (x.discreto) discIng += x.monto
+    const neg = sumar(mov, 'negocio'), pers = sumar(mov, 'personal')
+    // Dona: 4 categorías más grandes del negocio + "Otros" + Personal
+    const top = cats.slice(0, 4), resto = cats.slice(4).reduce((s, c) => s + c[1], 0)
+    const partes: [string, number, string][] = [
+      ...top.map(([k, v], i) => [CAT_LABEL[k] ?? k, v, COLORES[i]] as [string, number, string]),
+      ...(resto > 0 ? [['Otros', resto, '#D4D4D8'] as [string, number, string]] : []),
+      ...(pers > 0 ? [['Personal', pers, MORADO] as [string, number, string]] : []),
+    ]
     return {
-      neg: sumar(mov, 'negocio'), per: sumar(mov, 'personal'), ing: sumar(mov, 'ingreso'),
-      porCat: [...porCat.entries()].sort((a, b) => b[1] - a[1]),
+      neg, per: pers, total: neg + pers, cats, partes, disc, discIng,
       porConc: [...porConc.entries()].sort((a, b) => b[1].v - a[1].v),
-      disc, discIng, nNeg: neg.length, nPer: per.length,
-      ingresos: ing.filter(x => !x.discreto) as Mvto[],
+      ingresos: ing.filter(x => !x.discreto), totIng: ing.filter(x => !x.discreto).reduce((s, x) => s + x.monto, 0),
     }
-  }, [d, rango[0], rango[1]])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [d, r0, r1])
 
   const prev = useMemo(() => {
     if (!dPrev || periodo !== 'mes') return null
     const mov = movimientos(dPrev, `${prevMes}-01`, finMes(prevMes))
     return { neg: sumar(mov, 'negocio'), per: sumar(mov, 'personal') }
   }, [dPrev, periodo, prevMes])
-  const dif = (a: number, b: number) => b > 0 ? Math.round(((a - b) / b) * 100) : null
-
+  const dif = (a: number, b?: number) => b && b > 0 ? Math.round(((a - b) / b) * 100) : null
   const mover = (k: number) => { const t = new Date(Date.UTC(y, m - 1 + k, 1)); setMes(`${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}`) }
+  const corto = (n: number) => n >= 1000 ? `$${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : $(n)
+
+  const Comparar = ({ t, v, p }: { t: string; v: number; p?: number }) => {
+    const x = dif(v, p)
+    return (
+      <div className="flex justify-between items-center py-2.5 text-[14px]">
+        <span>{t}</span>
+        <span className="tabular-nums font-semibold">{$(v)}{x != null && <span className={`ml-2 text-[11.5px] font-semibold px-1.5 py-0.5 rounded-full ${x > 0 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{x > 0 ? '+' : ''}{x}%</span>}</span>
+      </div>
+    )
+  }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 pb-2">
       <div className="flex items-center justify-between">
-        <h1 className="text-[22px] font-semibold tracking-tight">Resumen</h1>
+        <h1 className="text-[28px] font-bold tracking-tight leading-tight">Resumen</h1>
         {periodo === 'mes' && (
           <span className="flex items-center text-[14px] text-zinc-500">
-            <button onClick={() => mover(-1)} className="p-1" aria-label="Mes anterior"><ChevronLeft className="w-4 h-4" /></button>
+            <button onClick={() => mover(-1)} className="p-1.5 active:scale-90 transition-transform" aria-label="Mes anterior"><ChevronLeft className="w-4 h-4" /></button>
             <span className="capitalize min-w-[84px] text-center">{MESES[m - 1]}</span>
-            <button onClick={() => mover(1)} className="p-1" aria-label="Mes siguiente"><ChevronRight className="w-4 h-4" /></button>
+            <button onClick={() => mover(1)} className="p-1.5 active:scale-90 transition-transform" aria-label="Mes siguiente"><ChevronRight className="w-4 h-4" /></button>
           </span>
         )}
       </div>
-      <div className="grid grid-cols-3 bg-zinc-100 rounded-xl p-1 text-[13px]">
+      <div className="grid grid-cols-3 bg-zinc-200/70 rounded-xl p-[3px] text-[13px]">
         {([['hoy', 'Hoy'], ['semana', 'Semana'], ['mes', 'Mes']] as [Periodo, string][]).map(([k, t]) => (
-          <button key={k} onClick={() => { setPeriodo(k); if (k !== 'mes') setMes(hoy.slice(0, 7)) }} className={`py-1.5 rounded-lg ${periodo === k ? 'bg-white shadow-sm font-semibold' : 'text-zinc-500'}`}>{t}</button>
+          <button key={k} onClick={() => { setPeriodo(k); if (k !== 'mes') setMes(hoy.slice(0, 7)) }} className={`py-1.5 rounded-[9px] transition-colors ${periodo === k ? 'bg-white shadow-sm font-semibold' : 'text-zinc-600'}`}>{t}</button>
         ))}
       </div>
 
@@ -80,32 +88,61 @@ export default function PagosResumen() {
 
       {r && (
         <>
-          <section className="bg-white border border-zinc-200 rounded-2xl p-4">
-            <p className="text-[12.5px] text-zinc-500">Gastado {periodo === 'hoy' ? 'hoy' : periodo === 'semana' ? 'esta semana' : `en ${MESES[m - 1]}`}</p>
-            <p className="text-[30px] font-semibold tracking-tight tabular-nums">{$(r.neg + r.per)}</p>
-            <div className="flex justify-between text-[13.5px] mt-1"><span><i className="inline-block w-2 h-2 rounded-full bg-[#0D9488] mr-1.5" />Negocio · {r.nNeg}</span><span className="tabular-nums">{$(r.neg)}{prev && dif(r.neg, prev.neg) != null ? <span className="text-[11.5px] text-zinc-400 ml-1.5">{dif(r.neg, prev.neg)! > 0 ? '+' : ''}{dif(r.neg, prev.neg)}% vs {MESES[(m + 10) % 12].slice(0, 3)}</span> : null}</span></div>
-            <div className="flex justify-between text-[13.5px] mt-1"><span><i className="inline-block w-2 h-2 rounded-full bg-violet-500 mr-1.5" />Personal · {r.nPer}</span><span className="tabular-nums">{$(r.per)}{prev && dif(r.per, prev.per) != null ? <span className="text-[11.5px] text-zinc-400 ml-1.5">{dif(r.per, prev.per)! > 0 ? '+' : ''}{dif(r.per, prev.per)}% vs {MESES[(m + 10) % 12].slice(0, 3)}</span> : null}</span></div>
+          <section className={`${card} flex items-center gap-4`}>
+            <Dona size={120} grosor={7} partes={r.partes.map(p => [p[1], p[2]] as [number, string])}>
+              <span className="text-[17px] font-bold tracking-tight tabular-nums leading-none">{corto(r.total)}</span>
+              <span className="text-[10.5px] text-zinc-400 mt-0.5">gastado</span>
+            </Dona>
+            <div className="flex-1 min-w-0 text-[12.5px] space-y-1">
+              {r.partes.length === 0 && <p className="text-zinc-400">Sin gastos en este periodo.</p>}
+              {r.partes.map(([t, v, col]) => (
+                <div key={t} className="flex justify-between gap-2">
+                  <span className="flex items-center gap-1.5 min-w-0"><i className="w-2 h-2 rounded-full flex-none" style={{ background: col }} /><span className="truncate">{t}</span></span>
+                  <b className="tabular-nums">{Math.round((v / Math.max(1, r.total)) * 100)}%</b>
+                </div>
+              ))}
+            </div>
           </section>
 
-          <section className="bg-white border border-zinc-200 rounded-2xl p-4">
-            <h2 className="text-[14px] font-semibold mb-2.5">Negocio · en qué se va</h2>
-            {r.porCat.length ? r.porCat.map(([k, v]) => <Barra key={k} t={CAT_LABEL[k] ?? k} v={v} max={r.porCat[0][1]} color="#0D9488" />)
-              : <p className="text-[13px] text-zinc-400">Sin egresos en Finanzas en este periodo.</p>}
-            <p className="text-[11px] text-zinc-400 mt-1">Sale de Finanzas (sin caja ni retiros).</p>
+          <section className={`${card} divide-y divide-zinc-100`}>
+            {periodo === 'mes' && <p className="text-[15px] font-semibold pb-1">vs {MESES[(m + 10) % 12]}</p>}
+            <Comparar t="Negocio" v={r.neg} p={prev?.neg} />
+            <Comparar t="Personal" v={r.per} p={prev?.per} />
           </section>
 
-          <section className="bg-white border border-zinc-200 rounded-2xl p-4">
-            <h2 className="text-[14px] font-semibold mb-2.5">Personal · en qué se va</h2>
-            {r.porConc.length ? r.porConc.slice(0, 12).map(([k, x]) => (
-              <Barra key={k} t={`${k} · ${x.n}`} v={x.v} max={r.porConc[0][1].v} color="#8B5CF6"
-                extra={x.n >= 5 && x.v / x.n <= 250 ? <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700">hormiga</span> : null} />
-            )) : <p className="text-[13px] text-zinc-400">Sin gastos personales en este periodo.</p>}
+          {r.cats.length > 0 && (
+            <section className={card}>
+              <h2 className="text-[15px] font-semibold mb-1">Negocio</h2>
+              <div className="divide-y divide-zinc-100">
+                {r.cats.map(([k, v]) => (
+                  <div key={k} className="flex items-center gap-3 py-2.5 text-[14px]">
+                    <span className="w-9 h-9 rounded-xl bg-teal-50 flex items-center justify-center text-[16px] flex-none">{ICONO_CAT[k] ?? '•'}</span>
+                    <span className="flex-1">{CAT_LABEL[k] ?? k}</span>
+                    <span className="tabular-nums font-semibold">{$(v)}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-zinc-400 mt-1">De Finanzas, sin caja ni retiros.</p>
+            </section>
+          )}
+
+          <section className={card}>
+            <h2 className="text-[15px] font-semibold mb-1">Personal · lo que más se va</h2>
+            {r.porConc.length === 0 && <p className="text-[13.5px] text-zinc-400 py-1">Sin gastos personales en este periodo.</p>}
+            <div className="divide-y divide-zinc-100">
+              {r.porConc.slice(0, 10).map(([k, x]) => (
+                <div key={k} className="flex items-center gap-3 py-2.5 text-[14px]">
+                  <span className="w-9 h-9 rounded-xl bg-violet-50 flex items-center justify-center text-[13px] font-semibold text-violet-700 flex-none">{x.n}×</span>
+                  <span className="flex-1 min-w-0 truncate capitalize">{k.toLowerCase()}{x.n >= 5 && x.v / x.n <= 250 && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 normal-case">hormiga</span>}</span>
+                  <span className="tabular-nums font-semibold">{$(x.v)}</span>
+                </div>
+              ))}
+            </div>
           </section>
 
-          <section className="bg-white border border-zinc-200 rounded-2xl p-4 text-[13.5px]">
-            <h2 className="text-[14px] font-semibold mb-1.5">Ingresos extra</h2>
-            {r.ingresos.length ? r.ingresos.map(x => <p key={x.key} className="flex justify-between py-1"><span>{x.concepto}</span><span className="tabular-nums text-green-700">+{$(x.monto)}</span></p>)
-              : <p className="text-zinc-400">Ninguno.</p>}
+          <section className={card}>
+            <div className="flex justify-between items-baseline"><h2 className="text-[15px] font-semibold">Ingresos extra</h2><span className="text-[13px] font-semibold text-emerald-700 tabular-nums">+{$(r.totIng)}</span></div>
+            {r.ingresos.map(x => <p key={x.key} className="flex justify-between py-1.5 text-[13.5px]"><span className="capitalize">{x.concepto.toLowerCase()}</span><span className="tabular-nums">+{$(x.monto)}</span></p>)}
             {(r.disc > 0 || r.discIng > 0) && (
               <button onClick={() => setVerDisc(!verDisc)} className="w-full flex justify-between items-center text-[12px] text-zinc-400 mt-2 pt-2 border-t border-zinc-100">
                 <span className="flex items-center gap-1">{verDisc ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}Otros (discretos)</span>

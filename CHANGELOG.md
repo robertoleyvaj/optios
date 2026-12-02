@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.10.1 (2 dic 2026)
+- Pagos rediseñado: Hoy con anillo negocio/personal y la semana en barras; Calendario con tira de días y vista del mes; Registrar como calculadora (monto grande, teclado propio, categorías con ícono, empleado/sucursal/método prellenados); Resumen con dona y comparación contra el mes pasado. En el menú se llama "Pagos".
+
 ## v2.10.0 (1 dic 2026)
 - **Sección Pagos** (solo administrador), con su propia barra en el celular: **Hoy** (gastado hoy, lo que falta, mañana, cómo va el mes) · **Calendario** (lo pagado y los fijos que faltan) · **Registrar** (negocio → directo a Finanzas con categoría, sucursal, empleado y método; personal; ingreso) · **Resumen** (hoy / semana / mes, en qué se va, vs mes pasado) · **Más** (pagos fijos, deudas, discretos, tipo de cambio).
 - Al pagar algo del negocio desde el calendario: "Registrar también en Finanzas" crea el egreso ligado (se cuenta una sola vez). Al quitar el pagado pregunta si borrar ese egreso.

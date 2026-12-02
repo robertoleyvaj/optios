@@ -42,9 +42,9 @@ export default function PagosMas() {
 
   return (
     <div className="space-y-3">
-      <h1 className="text-[22px] font-semibold tracking-tight">Más</h1>
+      <h1 className="text-[28px] font-bold tracking-tight leading-tight">Más</h1>
 
-      <section className="bg-white border border-zinc-200 rounded-2xl p-4">
+      <section className="bg-white rounded-[20px] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] border border-zinc-100">
         <div className="flex items-center justify-between mb-2">
           <h2 className="text-[14px] font-semibold">Pagos fijos</h2>
           <div className="inline-flex bg-zinc-100 rounded-lg p-0.5 text-[12.5px]">
@@ -65,7 +65,7 @@ export default function PagosMas() {
       <Deudas deudas={d.deudas} onCambio={recargar} />
       <button onClick={() => setNuevaDeuda(true)} className="w-full py-2.5 rounded-xl border border-dashed border-zinc-300 text-[13px] flex items-center justify-center gap-1 bg-white"><Plus className="w-4 h-4" />Nueva deuda</button>
 
-      <section className="bg-white border border-zinc-200 rounded-2xl p-4">
+      <section className="bg-white rounded-[20px] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] border border-zinc-100">
         <h2 className="text-[14px] font-semibold mb-1">Conceptos discretos</h2>
         <p className="text-[12px] text-zinc-400 mb-2">Se cuentan en tu balance, pero no salen en "En qué se va" ni en los conceptos frecuentes.</p>
         <div className="flex flex-wrap gap-1.5 items-center">
@@ -76,7 +76,7 @@ export default function PagosMas() {
         </div>
       </section>
 
-      <section className="bg-white border border-zinc-200 rounded-2xl p-4">
+      <section className="bg-white rounded-[20px] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] border border-zinc-100">
         <h2 className="text-[14px] font-semibold mb-2">Tipo de cambio para el presupuesto</h2>
         <div className="flex gap-2">
           <input inputMode="decimal" value={tc} onChange={e => setTc(e.target.value.replace(/[^\d.]/g, ''))} placeholder={`$${d.tc} por dólar`} className={inp} />
