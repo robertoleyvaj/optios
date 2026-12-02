@@ -22,7 +22,10 @@ export default function PagosHoy() {
     const movHoy0 = movimientos(d, hoy, hoy)
     // Las comisiones del banco (una por venta con tarjeta) se juntan en un renglón
     const banco = movHoy0.filter(m => m.detalle.startsWith('Comisión bancaria'))
-    const movHoy = [...movHoy0.filter(m => !m.detalle.startsWith('Comisión bancaria')),
+    const esLab = (m: { detalle: string }) => m.detalle.startsWith('Laboratorio') || m.detalle.startsWith('Garantías')
+    const lab = movHoy0.filter(esLab)
+    const movHoy = [...movHoy0.filter(m => !m.detalle.startsWith('Comisión bancaria') && !esLab(m)),
+      ...(lab.length ? [{ ...lab[0], key: 'lab', concepto: `Laboratorio (${lab.length} ${lab.length === 1 ? 'trabajo' : 'trabajos'})`, monto: lab.reduce((s, m) => s + m.monto, 0), detalle: 'Pagos al laboratorio' }] : []),
       ...(banco.length ? [{ ...banco[0], key: 'banco', concepto: `Comisiones bancarias (${banco.length})`, monto: banco.reduce((s, m) => s + m.monto, 0), detalle: 'Terminal' }] : [])]
     const movMes = movimientos(d, `${mes}-01`, `${mes}-31`)
     const fijosFaltan = pagables.filter(i => i.fecha.startsWith(mes) && pendiente(i))

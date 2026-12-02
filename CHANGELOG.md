@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.10.3 (2 dic 2026)
+- Pagos: el gastado del negocio ahora incluye los pagos al laboratorio (órdenes pagadas, por fecha de pago; garantías aparte), igual que Finanzas. Solo lectura.
+
 ## v2.10.2 (2 dic 2026)
 - Pagos → Registrar más sencillo: monto grande con el teclado del celular (ya no choca con la barra de abajo), sin íconos ni "Otro"; concepto con tus más usados en texto y una lista simple (categoría, empleado, sucursal, pagado con, fecha). Abre en Personal.
 

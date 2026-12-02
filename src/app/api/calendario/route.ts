@@ -92,6 +92,14 @@ export async function GET(req: NextRequest) {
       .gte('fecha', fdesde).lte('fecha', fhasta)
       .or('es_caja.is.null,es_caja.eq.false').neq('categoria', 'retiro_admin')
       .order('fecha', { ascending: false }).limit(3000)
+    // Pagos al laboratorio: viven en las órdenes (no en gastos). Finanzas los cuenta aparte como
+    // "Costo laboratorio"; aquí se leen igual (pagados, por fecha de pago) para que el resumen los incluya.
+    const { data: labs } = await sb.from('ordenes_lab').select('id, folio, laboratorio, costo_lab, fecha_pago_lab, sucursal, es_garantia')
+      .eq('pagado_lab', true).gt('costo_lab', 0).gte('fecha_pago_lab', fdesde).lte('fecha_pago_lab', fhasta).limit(3000)
+    const labRows = (labs ?? []).map(l => ({
+      id: 'lab-' + l.id, fecha: String(l.fecha_pago_lab).slice(0, 10), concepto: `${l.laboratorio || 'Laboratorio'} · ${l.folio ?? ''}`.trim(),
+      monto: num(l.costo_lab), sucursal: l.sucursal, categoria: l.es_garantia ? 'garantias' : 'laboratorio', metodo_pago: null, empleado_id: null,
+    }))
     const finanzas = { total: 0, porSucursal: {} as Record<string, number> }
     for (const r of fin ?? []) {
       const v = num(r.monto) * (r.metodo_pago === 'efectivo_usd' ? tc : 1)
@@ -112,7 +120,7 @@ export async function GET(req: NextRequest) {
       deudas: deudas.map(d => ({ ...d, ...saldoDeuda(d, ocurrencias) })),
       personal: persR.data ?? [], frecuentes, finanzas,
       // Egresos de Finanzas del periodo (solo lectura): para "lo gastado" del negocio. Pesos.
-      finanzasRows: (fin ?? []).map(r => ({ ...r, monto: num(r.monto) * (r.metodo_pago === 'efectivo_usd' ? tc : 1) })),
+      finanzasRows: [...(fin ?? []).map(r => ({ ...r, monto: num(r.monto) * (r.metodo_pago === 'efectivo_usd' ? tc : 1) })), ...labRows],
       empleados: (usrR.data ?? []).filter(u => u.activo !== false && ['vendedor', 'gerente', 'repartidor'].includes(u.rol))
         .map(u => ({ id: u.id, nombre: (u.apodo || '').trim() || String(u.nombre || '').split(' ')[0], completo: u.nombre, sucursal: u.sucursal })),
     })

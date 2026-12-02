@@ -29,7 +29,7 @@ export const CATS_FIN: [string, string][] = [
   ['proveedores', 'Proveedores'], ['marketing', 'Publicidad'], ['mantenimiento', 'Mantenimiento'], ['papeleria', 'Papelería'],
   ['limpieza', 'Limpieza'], ['armazones', 'Armazones'], ['estuches', 'Estuches'], ['material', 'Material'], ['lente_extra', 'Lente extra'], ['sprays', 'Sprays'], ['otros', 'Otros'],
 ]
-export const CAT_LABEL: Record<string, string> = { ...Object.fromEntries(CATS_FIN), comision_terminal: 'Comisión bancaria', bono_diario: 'Bono diario', adelanto: 'Adelanto', comisiones: 'Comisiones', compras: 'Compras' }
+export const CAT_LABEL: Record<string, string> = { ...Object.fromEntries(CATS_FIN), comision_terminal: 'Comisión bancaria', laboratorio: 'Laboratorio', garantias: 'Garantías (lab)', bono_diario: 'Bono diario', adelanto: 'Adelanto', comisiones: 'Comisiones', compras: 'Compras' }
 export const METODOS: [string, string][] = [['efectivo', 'Efectivo'], ['transferencia', 'Transferencia'], ['tarjeta', 'Tarjeta'], ['dolares', 'Dólares']]
 export const hoyTJ = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Tijuana' })
 
@@ -616,7 +616,7 @@ export function iconoDe(i: Pick<Item, 'nombre' | 'categoria' | 'origen' | 'ambit
 }
 export const ICONO_CAT: Record<string, string> = {
   nomina: '👤', renta: '🏠', servicios: '💡', proveedores: '📦', bonos_comisiones: '⭐', limpieza: '🧽', marketing: '📣',
-  mantenimiento: '🔧', papeleria: '📎', armazones: '👓', estuches: '💼', material: '🧰', lente_extra: '🔍', sprays: '🧴', otros: '•••', comision_terminal: '🏦',
+  mantenimiento: '🔧', papeleria: '📎', armazones: '👓', estuches: '💼', material: '🧰', lente_extra: '🔍', sprays: '🧴', otros: '•••', comision_terminal: '🏦', laboratorio: '🔬', garantias: '🔁',
 }
 
 // Anillo / dona en SVG. partes: [valor, color]
