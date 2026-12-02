@@ -128,3 +128,6 @@ button, a, [role="button"] { touch-action: manipulation; }
   }
   .btn-accent:hover { background: var(--accent-strong); }
 }
+
+/* Monto grande de Pagos → Registrar: gana a la regla de 16px de los campos en celular */
+input.monto-grande:not(#_) { font-size: 56px !important; line-height: 1.1; }
