@@ -224,7 +224,8 @@ export function DetallePago({ i, tc, empleados = [], onCerrar, onCambio }: { i: 
   })
   const [monto, setMonto] = useState(String(i.montoOriginal))
   const [adelante, setAdelante] = useState(false)
-  const [pagado, setPagado] = useState(String(i.montoPagado ?? Math.round(i.monto * 100) / 100))
+  const yaAbonado = i.estado === 'parcial' ? Number(i.montoPagado ?? 0) : 0
+  const [pagado, setPagado] = useState(String(i.estado === 'pagado' ? Number(i.montoPagado ?? i.monto) : Math.round(restante(i) * 100) / 100))
   const [fechaPago, setFechaPago] = useState(i.fechaPago ?? new Date().toLocaleDateString('en-CA', { timeZone: 'America/Tijuana' }))
   const [notas, setNotas] = useState(i.estado === 'pagado' ? (i.notas ?? '') : '')
   const [guardando, setGuardando] = useState(false)
@@ -261,7 +262,7 @@ export function DetallePago({ i, tc, empleados = [], onCerrar, onCambio }: { i: 
               ))}
             </div>
           )}
-          {fechaCambio && <p className="text-[11.5px] text-zinc-400 mt-1.5">{fechaAdelante && puedeAdelante ? `Desde ahora se paga ${i.frecuencia === 'semanal' ? 'cada ' + DIAS[new Date(fecha + 'T12:00:00').getDay()] : 'el día ' + Number(fecha.slice(8, 10)) + ' de cada mes'}. Lo ya pagado no se mueve.` : 'Solo se mueve este. El siguiente sigue en su día normal.'}</p>}
+
         </div>
       )}
       {i.desglose.length > 0 && (
@@ -285,10 +286,10 @@ export function DetallePago({ i, tc, empleados = [], onCerrar, onCambio }: { i: 
             </div>
           )}
         </div>
-      ) : <p className="text-[12.5px] text-zinc-500 mb-3">{i.origen === 'nomina' ? 'Este monto sale del perfil del empleado. Para cambiarlo de aquí en adelante, edita su sueldo en Empleados.' : ''}</p>}
+      ) : null}
 
       <div className="grid grid-cols-2 gap-2 mb-2">
-        <label><span className={lbl}>Pagado (pesos)</span><input inputMode="decimal" value={pagado} onChange={e => setPagado(e.target.value.replace(/[^\d.]/g, ''))} className={inp} /></label>
+        <label><span className={lbl}>{i.estado === 'pagado' ? 'Pagado' : yaAbonado ? `Abono (ya van ${$(yaAbonado)})` : '¿Cuánto pagas?'}</span><input inputMode="decimal" value={pagado} onChange={e => setPagado(e.target.value.replace(/[^\d.]/g, ''))} className={inp} /></label>
         <label><span className={lbl}>Fecha de pago</span><input type="date" value={fechaPago} onChange={e => setFechaPago(e.target.value)} className={inp} /></label>
       </div>
       <input value={notas} onChange={e => setNotas(e.target.value)} placeholder="Nota (opcional)" className={inp + ' mb-3'} />
@@ -300,7 +301,7 @@ export function DetallePago({ i, tc, empleados = [], onCerrar, onCambio }: { i: 
         <div className="rounded-2xl bg-teal-50/70 px-3.5 py-3 mb-3">
           <button type="button" onClick={() => setAFinanzas(!aFinanzas)} className="w-full flex items-center gap-3 text-left">
             <span className="flex-1"><span className="block text-[14px] font-semibold">Registrar también en Finanzas</span>
-              <span className="block text-[12px] text-zinc-500">{aFinanzas ? 'Se crea el egreso ligado a este pago (no se cuenta doble)' : 'Solo se marca en el calendario'}</span></span>
+              </span>
             <span className={`w-11 h-6 rounded-full relative flex-none transition-colors ${aFinanzas ? 'bg-[#0D9488]' : 'bg-zinc-300'}`}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${aFinanzas ? 'right-0.5' : 'right-[22px]'}`} /></span>
           </button>
           {aFinanzas && (
@@ -330,14 +331,16 @@ export function DetallePago({ i, tc, empleados = [], onCerrar, onCambio }: { i: 
         {i.estado === 'pagado' || i.estado === 'parcial'
           ? <button disabled={guardando} onClick={() => i.gastoId ? setPreguntarBorrar(true) : run({ accion: 'desmarcar' })} className="px-4 py-3 rounded-xl border border-zinc-300 text-[14px]">Quitar pagado</button>
           : <button disabled={guardando} onClick={() => run({ accion: 'omitir', notas })} className="px-4 py-3 rounded-xl border border-zinc-300 text-[14px] text-zinc-600">Omitir este</button>}
-        {Number(pagado) > 0 && Number(pagado) < i.monto - 0.5 && (
-          <button disabled={guardando} onClick={() => run({ accion: 'pagar', parcial: true, monto_pagado: Number(pagado), fecha_pago: fechaPago, notas, ...datosPago() })} className="px-4 py-3 rounded-xl border border-zinc-300 text-[14px]">Parcial</button>
-        )}
-        <button disabled={guardando || !Number(pagado)} onClick={() => run({ accion: 'pagar', monto_pagado: Number(pagado), fecha_pago: fechaPago, notas, ...datosPago() })}
-          className="flex-1 py-3 rounded-xl bg-[#0D9488] text-white text-[15px] font-semibold disabled:opacity-40">{guardando ? 'Guardando…' : 'Pagado'}</button>
+        {(() => {
+          const total = yaAbonado + (Number(pagado) || 0)
+          const parcial = total < i.monto - 0.5
+          return (
+            <button disabled={guardando || !Number(pagado) || i.estado === 'pagado'} onClick={() => run({ accion: 'pagar', parcial, monto_pagado: Math.round(total * 100) / 100, fecha_pago: fechaPago, notas, ...datosPago() })}
+              className="flex-1 py-3 rounded-xl bg-[#0D9488] text-white text-[15px] font-semibold disabled:opacity-40">{guardando ? 'Guardando…' : i.estado === 'pagado' ? 'Pagado ✓' : parcial ? 'Abonar' : 'Pagado'}</button>
+          )
+        })()}
       </div>
-      {i.estado !== 'pagado' && <p className="text-[11.5px] text-zinc-400 mt-2">"Omitir este" = este no se paga y deja de contar en los totales. El siguiente sale normal.</p>}
-      {i.moneda === 'USD' && <p className="text-[11.5px] text-zinc-400 mt-2">US${i.montoOriginal} × ${tc} = {$(i.monto)}. Pon lo que realmente pagaste en pesos.</p>}
+      {i.moneda === 'USD' && <p className="text-[11.5px] text-zinc-400 mt-2">US${i.montoOriginal} ≈ {$(i.monto)}</p>}
     </Hoja>
   )
 }
@@ -658,11 +661,64 @@ export function FilaPago({ i, onSel }: { i: Item; onSel: (i: Item) => void }) {
         {sub && <span className={`block text-[11.5px] truncate ${i.estado === 'vencido' ? 'text-amber-700' : 'text-zinc-400'}`}>{sub}</span>}
       </span>
       <span className="text-right flex-none">
-        <span className="block text-[14.5px] font-semibold tabular-nums">{i.moneda === 'USD' ? `US$${i.montoOriginal.toLocaleString('es-MX')}` : $(pagado ? Number(i.montoPagado ?? i.monto) : restante(i))}</span>
-        {i.estimado && !pagado ? <span className="block text-[10.5px] text-amber-600">estimado</span> : i.gastoId ? <span className="block text-[10.5px] text-emerald-600">Finanzas</span> : null}
+        <span className={`block text-[14.5px] font-semibold tabular-nums ${i.estimado && !pagado ? 'text-zinc-400' : ''}`}>{i.moneda === 'USD' && i.estado !== 'parcial' ? `US$${i.montoOriginal.toLocaleString('es-MX')}` : $(pagado ? Number(i.montoPagado ?? i.monto) : restante(i))}</span>
       </span>
     </button>
   )
 }
 
 export const card = 'bg-white rounded-[20px] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] border border-zinc-100'
+
+// ── Calendario del mes: cada día muestra lo que falta; ✓ cuando se liquida; amarillo/rojo si se atrasa ──
+export function resumenDia(items: Item[], f: string, hoy: string) {
+  const delDia = items.filter(i => i.fecha === f && !i.presupuesto && i.estado !== 'omitido' && i.estado !== 'cancelado')
+  const falta = delDia.filter(pendiente).reduce((s, i) => s + restante(i), 0)
+  const estado: 'nada' | 'ok' | 'futuro' | 'atrasado' | 'muy' =
+    !delDia.length ? 'nada' : falta <= 0.5 ? 'ok' : f >= hoy ? 'futuro'
+      : (new Date(hoy + 'T12:00:00').getTime() - new Date(f + 'T12:00:00').getTime()) / 86400000 > 7 ? 'muy' : 'atrasado'
+  return { delDia, falta, estado }
+}
+const k$ = (v: number) => v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1).replace('.0', '')}k` : `$${Math.round(v)}`
+
+export function CalMes({ items, mes, hoy, sel, onSel, grande }: { items: Item[]; mes: string; hoy: string; sel: string; onSel: (f: string) => void; grande?: boolean }) {
+  const [y, m] = mes.split('-').map(Number)
+  const dias = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  const primero = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7   // lunes = 0
+  return (
+    <div>
+      <div className="grid grid-cols-7 gap-1 text-center text-[10.5px] text-zinc-400 mb-1">{['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((l, k) => <span key={k}>{l}</span>)}</div>
+      <div className="grid grid-cols-7 gap-1">
+        {Array.from({ length: primero }).map((_, k) => <span key={'v' + k} />)}
+        {Array.from({ length: dias }).map((_, k) => {
+          const f = `${mes}-${String(k + 1).padStart(2, '0')}`
+          const r = resumenDia(items, f, hoy)
+          const on = f === sel, esHoy = f === hoy
+          const fondo = r.estado === 'atrasado' ? 'bg-amber-50 border-amber-200' : r.estado === 'muy' ? 'bg-red-50 border-red-200' : 'bg-white border-zinc-100'
+          return (
+            <button key={f} onClick={() => onSel(f)}
+              className={`rounded-xl border flex flex-col items-center justify-start transition-transform active:scale-95 ${grande ? 'min-h-[58px] pt-1.5' : 'min-h-[44px] pt-1'} ${fondo} ${on ? 'ring-2 ring-[#0D9488] ring-offset-0' : ''}`}>
+              <span className={`text-[12.5px] font-semibold leading-none ${esHoy ? 'text-[#0D9488]' : ''}`}>{k + 1}</span>
+              <span className={`mt-1 text-[10.5px] leading-none tabular-nums font-semibold ${r.estado === 'ok' ? 'text-green-600' : r.estado === 'atrasado' ? 'text-amber-700' : r.estado === 'muy' ? 'text-red-600' : 'text-[#0D9488]'}`}>
+                {r.estado === 'ok' ? '✓' : r.estado === 'nada' ? '' : k$(r.falta)}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+export function DiaDetalle({ items, f, hoy, onSel }: { items: Item[]; f: string; hoy: string; onSel: (i: Item) => void }) {
+  const r = resumenDia(items, f, hoy)
+  return (
+    <section className={card}>
+      <div className="flex justify-between items-baseline">
+        <h2 className="text-[15px] font-semibold capitalize">{f === hoy ? 'Hoy' : fechaLarga(f)}</h2>
+        {r.delDia.length > 0 && <span className={`text-[13px] font-semibold tabular-nums ${r.estado === 'ok' ? 'text-green-600' : r.estado === 'atrasado' ? 'text-amber-700' : r.estado === 'muy' ? 'text-red-600' : 'text-zinc-500'}`}>{r.estado === 'ok' ? '✓' : $(r.falta)}</span>}
+      </div>
+      {r.delDia.length ? <div className="mt-1 divide-y divide-zinc-100">{[...r.delDia].sort((a, b) => Number(!pendiente(a)) - Number(!pendiente(b))).map(i => <FilaPago key={i.key} i={i} onSel={onSel} />)}</div>
+        : <p className="pt-2 text-[13.5px] text-zinc-400">—</p>}
+    </section>
+  )
+}

@@ -66,7 +66,7 @@ export default function PagosResumen() {
   }
 
   return (
-    <div className="space-y-3 pb-2">
+    <div className="space-y-3 pb-2 lg:max-w-3xl lg:mx-auto">
       <div className="flex items-center justify-between">
         <h1 className="text-[28px] font-bold tracking-tight leading-tight">Resumen</h1>
         {periodo === 'mes' && (
@@ -122,7 +122,6 @@ export default function PagosResumen() {
                   </div>
                 ))}
               </div>
-              <p className="text-[11px] text-zinc-400 mt-1">De Finanzas, sin caja ni retiros.</p>
             </section>
           )}
 

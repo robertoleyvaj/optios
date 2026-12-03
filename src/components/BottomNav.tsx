@@ -40,7 +40,7 @@ ITEMS.administrador = ITEMS.administrador.map(it => it.principal
 
 // Dentro de la sección Pagos (solo admin) la barra es de la sección
 const PAGOS: Item[] = [
-  { href: '/dashboard/pagos',            label: 'Hoy',        icon: Home, exacto: true },
+  { href: '/dashboard/pagos',            label: 'Inicio',        icon: Home, exacto: true },
   { href: '/dashboard/pagos/calendario', label: 'Calendario', icon: CalendarDays },
   { href: '/dashboard/pagos/registrar',  label: 'Registrar',  icon: Plus, principal: true },
   { href: '/dashboard/pagos/resumen',    label: 'Resumen',    icon: PieChart },

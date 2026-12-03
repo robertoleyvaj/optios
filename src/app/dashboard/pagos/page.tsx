@@ -1,143 +1,126 @@
 'use client'
-// Pagos · Hoy: gastado hoy (anillo negocio/personal), lo que falta, la semana en barras y cómo va el mes.
+// Pagos · Inicio. Celular: lo que toca hoy, el avance del mes, lo gastado hoy y los pendientes plegados.
+// Computadora: tres columnas (hoy · calendario · detalle del día y deudas).
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Loader2, ChevronRight } from 'lucide-react'
-import { sumarDias, inicioSemana, pendiente, restante, type Item } from '@/lib/calendario/motor'
-import { usePagos, movimientos, sumar, hoyTJ, fechaLarga, $, DetallePago, Dona, FilaPago, card } from '@/components/pagos/comun'
+import { Loader2, ChevronDown } from 'lucide-react'
+import { sumarDias, pendiente, restante, type Item } from '@/lib/calendario/motor'
+import { getUsuarioLocal } from '@/lib/session'
+import {
+  usePagos, movimientos, sumar, hoyTJ, fechaLarga, MESES, $, DetallePago, Dona, FilaPago, card,
+  CalMes, DiaDetalle, Deudas,
+} from '@/components/pagos/comun'
 
-const LETRAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
-
-export default function PagosHoy() {
+export default function PagosInicio() {
   const hoy = hoyTJ()
   const mes = hoy.slice(0, 7)
   const { d, error, cargando, recargar } = usePagos(mes)
   const [sel, setSel] = useState<Item | null>(null)
+  const [dia, setDia] = useState(hoy)
+  const [verPend, setVerPend] = useState(false)
+  const nombre = (getUsuarioLocal().apodo || getUsuarioLocal().nombre || '').split(' ')[0]
 
   const c = useMemo(() => {
     if (!d) return null
-    const pagables = d.items.filter(i => !i.presupuesto)
-    const deHoy = pagables.filter(i => i.fecha === hoy && i.estado !== 'omitido' && i.estado !== 'cancelado')
-    const faltaHoy = deHoy.filter(pendiente)
-    const movHoy0 = movimientos(d, hoy, hoy)
-    // Las comisiones del banco (una por venta con tarjeta) se juntan en un renglón
-    const banco = movHoy0.filter(m => m.detalle.startsWith('Comisión bancaria'))
-    const esLab = (m: { detalle: string }) => m.detalle.startsWith('Laboratorio') || m.detalle.startsWith('Garantías')
-    const lab = movHoy0.filter(esLab)
-    const movHoy = [...movHoy0.filter(m => !m.detalle.startsWith('Comisión bancaria') && !esLab(m)),
-      ...(lab.length ? [{ ...lab[0], key: 'lab', concepto: `Laboratorio (${lab.length} ${lab.length === 1 ? 'trabajo' : 'trabajos'})`, monto: lab.reduce((s, m) => s + m.monto, 0), detalle: 'Pagos al laboratorio' }] : []),
-      ...(banco.length ? [{ ...banco[0], key: 'banco', concepto: `Comisiones bancarias (${banco.length})`, monto: banco.reduce((s, m) => s + m.monto, 0), detalle: 'Terminal' }] : [])]
-    const movMes = movimientos(d, `${mes}-01`, `${mes}-31`)
-    const fijosFaltan = pagables.filter(i => i.fecha.startsWith(mes) && pendiente(i))
-    const atrasados = pagables.filter(i => pendiente(i) && i.fecha < hoy)
-    // Semana: lo gastado (días pasados y hoy) y lo que viene (días por venir)
-    const lunes = inicioSemana(hoy)
-    const semana = LETRAS.map((l, k) => {
-      const f = sumarDias(lunes, k)
-      const gastado = f <= hoy ? movimientos(d, f, f).filter(m => m.tipo !== 'ingreso').reduce((s, m) => s + m.monto, 0) : 0
-      const viene = f >= hoy ? pagables.filter(i => i.fecha === f && pendiente(i)).reduce((s, i) => s + restante(i), 0) : 0
-      return { l, f, gastado, viene }
-    })
+    const pagables = d.items.filter(i => !i.presupuesto && i.estado !== 'omitido' && i.estado !== 'cancelado')
+    const hoyL = pagables.filter(i => i.fecha === hoy)
+    const falta = hoyL.filter(pendiente)
+    // Próximo día con pagos (después de hoy) para la línea de "lo que sigue"
+    const futuros = pagables.filter(i => i.fecha > hoy && pendiente(i))
+    const manana = sumarDias(hoy, 1)
+    const totManana = futuros.filter(i => i.fecha === manana).reduce((s, i) => s + restante(i), 0)
+    const sigDia = futuros.filter(i => i.fecha > manana).map(i => i.fecha).sort()[0]
+    const totSig = sigDia ? futuros.filter(i => i.fecha === sigDia).reduce((s, i) => s + restante(i), 0) : 0
+    const movHoy = movimientos(d, hoy, hoy)
+    const mov = movimientos(d, `${mes}-01`, `${mes}-31`)
+    const pagadoMes = sumar(mov, 'negocio') + sumar(mov, 'personal')
+    const faltanMes = pagables.filter(i => i.fecha.startsWith(mes) && i.fecha >= hoy && pendiente(i))
+    const pend = pagables.filter(i => pendiente(i) && i.fecha < hoy)
     return {
-      deHoy, faltaHoy, totFalta: faltaHoy.reduce((s, i) => s + restante(i), 0),
-      manana: pagables.filter(i => i.fecha === sumarDias(hoy, 1) && pendiente(i)),
-      negHoy: sumar(movHoy, 'negocio'), perHoy: sumar(movHoy, 'personal'), movHoy,
-      pagadoMes: sumar(movMes, 'negocio') + sumar(movMes, 'personal'),
-      faltanMes: fijosFaltan.reduce((s, i) => s + restante(i), 0), nFaltan: fijosFaltan.length,
-      atrasados, totAtrasados: atrasados.reduce((s, i) => s + restante(i), 0),
-      semana, totSemana: semana.reduce((s, x) => s + x.gastado + x.viene, 0),
+      hoyL, falta, totFalta: falta.reduce((s, i) => s + restante(i), 0),
+      totManana, sigDia, totSig,
+      negHoy: sumar(movHoy, 'negocio'), perHoy: sumar(movHoy, 'personal'),
+      pagadoMes, faltaMes: faltanMes.reduce((s, i) => s + restante(i), 0), nFaltan: faltanMes.length,
+      pend, totPend: pend.reduce((s, i) => s + restante(i), 0),
     }
   }, [d, hoy, mes])
 
   if (error) return <p className="px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[13px] text-amber-800">{error}</p>
   if (cargando && !d) return <div className="py-16 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-zinc-400" /></div>
   if (!d || !c) return null
-  const listos = c.deHoy.length - c.faltaHoy.length
-  const maxSem = Math.max(1, ...c.semana.map(x => x.gastado + x.viene))
-  const totHoy = c.negHoy + c.perHoy
+  const pct = Math.round((c.pagadoMes / Math.max(1, c.pagadoMes + c.faltaMes)) * 100)
+  const diaSemana = (f: string) => fechaLarga(f).split(' ')[0]
 
-  return (
-    <div className="space-y-3 pb-2">
-      <div>
-        <p className="text-[13px] text-zinc-500 capitalize">{fechaLarga(hoy)}</p>
-        <h1 className="text-[28px] font-bold tracking-tight leading-tight">Hoy</h1>
-      </div>
-
-      <section className="rounded-[22px] p-4 bg-[#0B0E14] text-white flex items-center gap-4">
-        <Dona size={88} grosor={5} fondo="rgba(255,255,255,0.12)" partes={totHoy ? [[c.negHoy, '#2DD4BF'], [c.perHoy, '#A78BFA']] : []} />
-        <div className="min-w-0">
-          <p className="text-[12px] text-white/55">Gastado hoy</p>
-          <p className="text-[30px] font-bold tracking-tight tabular-nums leading-tight">{$(totHoy)}</p>
-          <p className="text-[12px] text-white/75 leading-relaxed"><span className="text-teal-300">●</span> Negocio {$(c.negHoy)}<br /><span className="text-violet-300">●</span> Personal {$(c.perHoy)}</p>
-        </div>
-      </section>
-
+  const columnaHoy = (
+    <div className="space-y-3">
       <section className={card}>
         <div className="flex justify-between items-baseline">
-          <h2 className="text-[15px] font-semibold">{c.faltaHoy.length ? 'Te falta hoy' : 'Hoy'}</h2>
-          <span className="text-[12px] text-zinc-500">{c.deHoy.length ? `${listos} de ${c.deHoy.length} listos` : ''}{c.faltaHoy.length ? ` · ${$(c.totFalta)}` : ''}</span>
+          <h2 className="text-[16px] font-semibold">{c.falta.length ? 'Hoy te toca' : 'Hoy'}</h2>
+          {c.falta.length > 0 && <span className="text-[13px] text-zinc-500 tabular-nums">{$(c.totFalta)}</span>}
         </div>
-        {c.deHoy.length > 0 && <div className="h-1.5 rounded-full bg-zinc-100 mt-2.5 overflow-hidden"><i className="block h-full bg-[#0D9488] rounded-full transition-[width] duration-300" style={{ width: `${(listos / c.deHoy.length) * 100}%` }} /></div>}
-        {c.faltaHoy.length === 0 ? <p className="pt-2 text-[13.5px] text-zinc-500">{c.deHoy.length ? 'Ya quedó todo lo de hoy.' : 'Nada que pagar hoy. Tranquilo.'}</p>
-          : <div className="mt-1 divide-y divide-zinc-100">{c.faltaHoy.map(i => <FilaPago key={i.key} i={i} onSel={setSel} />)}</div>}
+        {c.falta.length ? <div className="mt-1 divide-y divide-zinc-100">{c.falta.map(i => <FilaPago key={i.key} i={i} onSel={setSel} />)}</div>
+          : <p className="pt-2 text-[14px] text-zinc-500">{c.hoyL.length ? 'Todo listo ✓' : 'Nada por pagar'}</p>}
+        <p className="text-[12.5px] text-zinc-400 mt-2">
+          Mañana: {c.totManana ? $(c.totManana) : 'nada'}{c.sigDia ? ` · ${diaSemana(c.sigDia).replace(/^./, x => x.toUpperCase())} ${Number(c.sigDia.slice(8))}: ${$(c.totSig)}` : ''}
+        </p>
       </section>
 
-      {c.manana.length > 0 && (
-        <section className={card}>
-          <div className="flex justify-between items-baseline"><h2 className="text-[15px] font-semibold">Mañana</h2><span className="text-[12px] text-zinc-500">{$(c.manana.reduce((s, i) => s + restante(i), 0))}</span></div>
-          <div className="mt-1 divide-y divide-zinc-100">{c.manana.map(i => <FilaPago key={i.key} i={i} onSel={setSel} />)}</div>
+      <section className={`${card} flex items-center gap-4`}>
+        <Dona size={84} grosor={5} partes={[[c.pagadoMes, '#0D9488'], [c.faltaMes, '#F0F0F2']]} fondo="#F0F0F2">
+          <span className="text-[15px] font-bold text-[#0D9488] tabular-nums">{pct}%</span>
+        </Dona>
+        <div className="min-w-0">
+          <p className="text-[12px] text-zinc-500 capitalize">{MESES[Number(mes.slice(5)) - 1]}</p>
+          <p className="text-[20px] font-bold tracking-tight tabular-nums">{$(c.pagadoMes)}</p>
+          <p className="text-[12.5px] text-zinc-500 tabular-nums">de {$(c.pagadoMes + c.faltaMes)} · {c.nFaltan} por delante</p>
+        </div>
+      </section>
+
+      <section className={`${card} !py-3`}>
+        <div className="flex justify-between items-baseline text-[13px]"><span className="text-zinc-500">Gastado hoy</span><b className="text-[16px] tabular-nums">{$(c.negHoy + c.perHoy)}</b></div>
+        <div className="flex gap-1.5 mt-2 text-[12px]">
+          <span className="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 tabular-nums">Negocio {$(c.negHoy)}</span>
+          <span className="px-2.5 py-1 rounded-full bg-violet-50 text-violet-800 tabular-nums">Personal {$(c.perHoy)}</span>
+        </div>
+      </section>
+
+      {c.pend.length > 0 && (
+        <section className="bg-amber-50 rounded-[20px] overflow-hidden">
+          <button onClick={() => setVerPend(!verPend)} className="w-full flex justify-between items-center px-4 py-3 text-[13.5px]">
+            <span>Pendientes · {c.pend.length}</span>
+            <span className="flex items-center gap-1 font-semibold text-amber-800 tabular-nums">{$(c.totPend)}<ChevronDown className={`w-4 h-4 transition-transform ${verPend ? 'rotate-180' : ''}`} /></span>
+          </button>
+          {verPend && <div className="px-4 pb-2 divide-y divide-amber-100">{c.pend.map(i => <FilaPago key={i.key} i={i} onSel={setSel} />)}</div>}
         </section>
       )}
+    </div>
+  )
 
-      <section className={card}>
-        <div className="flex justify-between items-baseline mb-3"><h2 className="text-[15px] font-semibold">Esta semana</h2><span className="text-[12px] text-zinc-500">{$(c.totSemana)}</span></div>
-        <div className="grid grid-cols-7 gap-2 items-end h-24">
-          {c.semana.map(x => {
-            const h = ((x.gastado + x.viene) / maxSem) * 100
-            const esHoy = x.f === hoy
-            return (
-              <div key={x.f} className="flex flex-col items-center gap-1.5 h-full justify-end">
-                <div className="w-full rounded-lg overflow-hidden flex flex-col justify-end" style={{ height: `${Math.max(h, 4)}%` }}>
-                  {x.viene > 0 && <i className="block bg-zinc-200" style={{ height: `${(x.viene / (x.gastado + x.viene || 1)) * 100}%` }} />}
-                  {x.gastado > 0 && <i className={`block ${esHoy ? 'bg-[#0B0E14]' : 'bg-[#0D9488]'}`} style={{ height: `${(x.gastado / (x.gastado + x.viene || 1)) * 100}%` }} />}
-                  {!x.viene && !x.gastado && <i className="block h-full bg-zinc-100" />}
-                </div>
-                <span className={`text-[11px] ${esHoy ? 'font-bold text-zinc-900' : 'text-zinc-400'}`}>{x.l}</span>
-              </div>
-            )
-          })}
-        </div>
-        <p className="text-[11px] text-zinc-400 mt-2">Color = gastado · gris = lo que viene</p>
-      </section>
+  return (
+    <div className="pb-2">
+      <div className="mb-3">
+        <p className="text-[13px] text-zinc-500 capitalize">{fechaLarga(hoy)}</p>
+        <h1 className="text-[28px] font-bold tracking-tight leading-tight">{nombre ? `Buen día, ${nombre}` : 'Pagos'}</h1>
+      </div>
 
-      {c.atrasados.length > 0 && (
-        <Link href="/dashboard/pagos/calendario" className="flex items-center justify-between bg-amber-50 rounded-[20px] px-4 py-3 text-[13.5px] active:scale-[.99] transition-transform">
-          <span>Pendiente de días pasados · {c.atrasados.length}</span>
-          <span className="flex items-center gap-1 font-semibold text-amber-800 tabular-nums">{$(c.totAtrasados)}<ChevronRight className="w-4 h-4" /></span>
-        </Link>
-      )}
+      {/* Celular: una columna */}
+      <div className="lg:hidden">{columnaHoy}</div>
 
-      <Link href="/dashboard/pagos/calendario" className={`${card} block active:scale-[.99] transition-transform`}>
-        <div className="flex justify-between text-[12px] text-zinc-500"><span>Pagado en el mes</span><span>Faltan fijos ({c.nFaltan})</span></div>
-        <div className="flex justify-between text-[19px] font-bold tracking-tight tabular-nums"><span>{$(c.pagadoMes)}</span><span className="text-zinc-400">{$(c.faltanMes)}</span></div>
-        <div className="h-2 rounded-full bg-zinc-100 mt-2 overflow-hidden"><i className="block h-full bg-[#0D9488] rounded-full" style={{ width: `${Math.min(100, (c.pagadoMes / Math.max(1, c.pagadoMes + c.faltanMes)) * 100)}%` }} /></div>
-      </Link>
-
-      {c.movHoy.filter(m => m.tipo !== 'ingreso').length > 0 && (
+      {/* Computadora: hoy · calendario · detalle */}
+      <div className="hidden lg:grid lg:grid-cols-[1fr_1.45fr_1fr] gap-4 items-start">
+        {columnaHoy}
         <section className={card}>
-          <h2 className="text-[15px] font-semibold mb-1">Lo de hoy</h2>
-          <div className="divide-y divide-zinc-100">
-            {c.movHoy.filter(m => m.tipo !== 'ingreso').map(m => (
-              <div key={m.key} className="flex items-center gap-3 py-2.5 text-[14px]">
-                <span className={`w-2 h-2 rounded-full flex-none ${m.tipo === 'negocio' ? 'bg-[#0D9488]' : 'bg-violet-500'}`} />
-                <span className="flex-1 min-w-0"><span className="block truncate">{m.discreto ? 'Otro' : m.concepto}</span>
-                  <span className="block text-[11.5px] text-zinc-400 truncate">{m.tipo === 'negocio' ? 'Negocio' : 'Personal'}{m.detalle ? ` · ${m.detalle}` : ''}</span></span>
-                <span className="tabular-nums font-semibold">{$(m.monto)}</span>
-              </div>
-            ))}
+          <div className="flex justify-between items-baseline mb-3">
+            <h2 className="text-[16px] font-semibold capitalize">{MESES[Number(mes.slice(5)) - 1]} {mes.slice(0, 4)}</h2>
+            <Link href="/dashboard/pagos/calendario" className="text-[12.5px] text-zinc-500 hover:text-zinc-900">Otros meses</Link>
           </div>
+          <CalMes items={d.items} mes={mes} hoy={hoy} sel={dia} onSel={setDia} grande />
         </section>
-      )}
+        <div className="space-y-3">
+          <DiaDetalle items={d.items} f={dia} hoy={hoy} onSel={setSel} />
+          <Deudas deudas={d.deudas} onCambio={recargar} />
+        </div>
+      </div>
 
       {sel && <DetallePago i={sel} tc={d.tc} empleados={d.empleados} onCerrar={() => setSel(null)} onCambio={() => { setSel(null); recargar() }} />}
     </div>

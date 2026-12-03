@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.11.0 (3 dic 2026)
+- Pagos: Inicio nuevo (hoy te toca, avance del mes en anillo, gastado hoy, pendientes plegados). Calendario mensual en cuadrícula: cada día muestra lo que falta, ✓ al liquidar, amarillo si se atrasa y rojo después de 7 días. Abonos en cualquier pago (se van sumando hasta liquidar). Colores por tipo al registrar (personal morado, negocio verde azulado, ingreso verde). Versión de computadora en 3 columnas. Sin textos explicativos.
+
 ## v2.10.3 (2 dic 2026)
 - Pagos: el gastado del negocio ahora incluye los pagos al laboratorio (órdenes pagadas, por fecha de pago; garantías aparte), igual que Finanzas. Solo lectura.
 

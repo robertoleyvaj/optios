@@ -41,7 +41,7 @@ export default function PagosMas() {
   ))}</>
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 lg:max-w-3xl lg:mx-auto">
       <h1 className="text-[28px] font-bold tracking-tight leading-tight">Más</h1>
 
       <section className="bg-white rounded-[20px] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] border border-zinc-100">
@@ -67,7 +67,6 @@ export default function PagosMas() {
 
       <section className="bg-white rounded-[20px] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] border border-zinc-100">
         <h2 className="text-[14px] font-semibold mb-1">Conceptos discretos</h2>
-        <p className="text-[12px] text-zinc-400 mb-2">Se cuentan en tu balance, pero no salen en "En qué se va" ni en los conceptos frecuentes.</p>
         <div className="flex flex-wrap gap-1.5 items-center">
           {d.discretos.map(x => <span key={x} className="flex items-center gap-1 pl-3 pr-1.5 py-1 rounded-full bg-zinc-100 text-[12.5px]">{x}
             <button onClick={async () => { await post({ accion: 'discretos', lista: d.discretos.filter(y => y !== x) }); recargar() }} aria-label="Quitar"><X className="w-3.5 h-3.5" /></button></span>)}

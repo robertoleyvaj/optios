@@ -5,9 +5,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Check, ChevronRight, X } from 'lucide-react'
 import { sumarDias, pendiente, restante, type Item } from '@/lib/calendario/motor'
-import { usePagos, post, hoyTJ, fechaCorta, $, CATS_FIN, METODOS, SUCURSALES, catFinanzas, Hoja, FilaPago } from '@/components/pagos/comun'
+import { usePagos, post, hoyTJ, $, CATS_FIN, METODOS, SUCURSALES, catFinanzas, Hoja, FilaPago } from '@/components/pagos/comun'
 
 type Tipo = 'negocio' | 'personal' | 'ingreso'
+const COLOR: Record<Tipo, string> = { personal: '#7C3AED', negocio: '#0D9488', ingreso: '#16A34A' }
 
 // Renglón tipo "Ajustes" del iPhone: etiqueta a la izquierda, valor a la derecha
 function Fila({ label, children }: { label: string; children: React.ReactNode }) {
@@ -86,24 +87,25 @@ export default function PagosRegistrar() {
     <div className="space-y-4 pb-6 lg:max-w-md lg:mx-auto">
       <div className="grid grid-cols-3 bg-zinc-200/70 rounded-xl p-[3px] text-[13.5px]">
         {([['personal', 'Personal'], ['negocio', 'Negocio'], ['ingreso', 'Ingreso']] as [Tipo, string][]).map(([k, t]) => (
-          <button key={k} onClick={() => setTipo(k)} className={`py-1.5 rounded-[9px] transition-colors ${tipo === k ? 'bg-white shadow-sm font-semibold' : 'text-zinc-600'}`}>{t}</button>
+          <button key={k} onClick={() => setTipo(k)} style={tipo === k ? { background: COLOR[k] } : undefined}
+            className={`py-1.5 rounded-[9px] transition-colors ${tipo === k ? 'text-white font-semibold shadow-sm' : 'text-zinc-600'}`}>{t}</button>
         ))}
       </div>
 
       {/* Monto: grande y ya enfocado (sale el teclado de números del celular) */}
       <div onClick={() => montoRef.current?.focus()} className="flex items-baseline justify-center gap-1 pt-2 cursor-text">
-        <span className={`text-[40px] font-semibold ${monto ? 'text-zinc-900' : 'text-zinc-300'}`}>$</span>
+        <span className="text-[40px] font-semibold" style={{ color: monto ? COLOR[tipo] : '#d4d4d8' }}>$</span>
         <input ref={montoRef} inputMode="decimal" enterKeyHint="next" value={monto} placeholder="0"
           onChange={e => { const t = e.target.value.replace(',', '.').replace(/[^\d.]/g, ''); if ((t.match(/\./g) ?? []).length <= 1) setMonto(t) }}
-          style={{ width: `${Math.max(1, monto.length || 1) + 0.6}ch` }}
-          className="monto-grande text-[56px] font-bold tracking-tight tabular-nums bg-transparent focus:outline-none placeholder:text-zinc-300 min-w-[1.6ch] max-w-[9ch] text-center caret-[#0D9488]" />
+          style={{ width: `${Math.max(1, monto.length || 1) + 0.6}ch`, color: COLOR[tipo], caretColor: COLOR[tipo] }}
+          className="monto-grande text-[56px] font-bold tracking-tight tabular-nums bg-transparent focus:outline-none placeholder:text-zinc-300 min-w-[1.6ch] max-w-[9ch] text-center" />
       </div>
       {listo && <p className="flex justify-center"><span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-[12.5px] text-emerald-800"><Check className="w-3.5 h-3.5" />{listo} · <Link href="/dashboard/pagos" className="underline">ver hoy</Link></span></p>}
 
       {/* Concepto + tus más usados (solo texto) */}
       <div>
         <input value={concepto} onChange={e => setConcepto(e.target.value)} enterKeyHint="done"
-          placeholder={tipo === 'negocio' ? `Concepto (si lo dejas vacío: ${conceptoFinal || 'categoría'})` : tipo === 'ingreso' ? '¿De qué fue?' : '¿En qué fue?'}
+          placeholder={tipo === 'negocio' ? (conceptoFinal || 'Concepto') : tipo === 'ingreso' ? '¿De qué fue?' : '¿En qué fue?'}
           className="w-full px-4 py-3 rounded-2xl bg-white border border-zinc-100 text-[16px] focus:outline-none focus:border-zinc-300" />
         {tipo !== 'negocio' && recientes.length > 0 && (
           <div className="flex gap-1.5 overflow-x-auto mt-2 pb-0.5 [scrollbar-width:none]">
@@ -144,17 +146,15 @@ export default function PagosRegistrar() {
       </div>
 
       {err && <p className="text-[13px] text-red-600 text-center">{err}</p>}
-      <button disabled={!puede} onClick={guardar} className="w-full py-4 rounded-2xl bg-[#0B0E14] text-white text-[16px] font-semibold disabled:opacity-30 active:scale-[.98] transition-transform">
+      <button disabled={!puede} onClick={guardar} style={{ background: COLOR[tipo] }} className="w-full py-4 rounded-2xl text-white text-[16px] font-semibold disabled:opacity-30 active:scale-[.98] transition-transform">
         {g ? 'Guardando…' : tipo === 'negocio' ? 'Guardar en Finanzas' : 'Guardar'}
       </button>
-      {tipo === 'negocio' && <p className="text-[11.5px] text-zinc-400 text-center -mt-2">Se guarda como egreso en Finanzas (no toca la caja).</p>}
 
       {verPend && (
         <Hoja titulo="¿Cuál pago es?" onCerrar={() => setVerPend(false)}>
           <div className="divide-y divide-zinc-100 max-h-[60dvh] overflow-y-auto">
             {candidatos.map(i => <FilaPago key={i.key} i={i} onSel={elegir} />)}
           </div>
-          <p className="text-[11.5px] text-zinc-400 mt-2">Al guardar queda palomeado en el calendario ({fechaCorta(hoy)}).</p>
         </Hoja>
       )}
     </div>
