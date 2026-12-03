@@ -22,6 +22,7 @@ export default function PagosMas() {
   const [nuevaDeuda, setNuevaDeuda] = useState(false)
   const [disc, setDisc] = useState('')
   const [tc, setTc] = useState('')
+  const [bEf, setBEf] = useState(''), [bTj, setBTj] = useState(''), [bUsd, setBUsd] = useState('')
 
   if (error) return <p className="px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[13px] text-amber-800">{error}</p>
   if (cargando && !d) return <div className="py-16 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-zinc-400" /></div>
@@ -73,6 +74,20 @@ export default function PagosMas() {
           <input value={disc} onChange={e => setDisc(e.target.value)} placeholder="Agregar…" className="px-3 py-1 rounded-full border border-zinc-300 text-[13px] w-28" />
           <button onClick={async () => { if (!disc.trim()) return; await post({ accion: 'discretos', lista: [...d.discretos, disc.trim()] }); setDisc(''); recargar() }} className="text-[13px] text-[#0D9488]">Agregar</button>
         </div>
+      </section>
+
+      <section className="bg-white rounded-[20px] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] border border-zinc-100">
+        <h2 className="text-[14px] font-semibold mb-1">Lo que tienes ahora</h2>
+        <p className="text-[12.5px] text-zinc-500 mb-2">Desde {d.balance?.desde ?? '—'} · hoy {$(d.balance?.dinero ?? 0)}</p>
+        <div className="grid grid-cols-3 gap-2">
+          <input inputMode="decimal" value={bEf} onChange={e => setBEf(e.target.value.replace(/[^\d.]/g, ''))} placeholder="Efectivo" className={inp} />
+          <input inputMode="decimal" value={bTj} onChange={e => setBTj(e.target.value.replace(/[^\d.]/g, ''))} placeholder="Tarjeta" className={inp} />
+          <input inputMode="decimal" value={bUsd} onChange={e => setBUsd(e.target.value.replace(/[^\d.]/g, ''))} placeholder="Dólares" className={inp} />
+        </div>
+        <button onClick={async () => {
+          if (!confirm(`¿Empezar con efectivo ${$(Number(bEf) || 0)}, tarjeta ${$(Number(bTj) || 0)} y US$${Number(bUsd) || 0}? Lo de antes ya no cuenta.`)) return
+          await post({ accion: 'balance_inicio', efectivo: Number(bEf) || 0, tarjeta: Number(bTj) || 0, usd: Number(bUsd) || 0 }); setBEf(''); setBTj(''); setBUsd(''); recargar()
+        }} className="w-full mt-2 py-2.5 rounded-xl bg-[#0B0E14] text-white text-[13px] font-semibold">Empezar desde hoy</button>
       </section>
 
       <section className="bg-white rounded-[20px] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] border border-zinc-100">

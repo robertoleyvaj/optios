@@ -2,6 +2,20 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.13.0 (3 dic 2026)
+- Pagos: el balance se lleva por cuenta (efectivo, tarjeta, dólares). En Inicio, "Tienes" se abre con el desglose y "Pasar dinero" (depósitos, cambio de dólares; el balance no cambia). Sin la línea de "debes".
+- Ahora también restan los egresos de caja (bono diario, adelantos, compras, otros); los retiros admin no. Los sueldos se registran solo en Finanzas.
+- Más: "Lo que tienes ahora" — pones lo contado en efectivo, tarjeta y dólares y el balance arranca exacto desde ese momento.
+- Los abonos a deudas ya no cuentan en "Gastado hoy". Requiere balance_3_cuentas_y_traspasos.sql (reemplaza a balance_2).
+
+## v2.12.1 (3 dic 2026)
+- Balance real = dinero − deudas de corto plazo marcadas (ej. préstamo). Pagar esa deuda baja el dinero y la deuda a la vez (el balance no se mueve). Los pagos de deudas ya no se mandan a Finanzas por defecto. Requiere balance_2_punto_de_partida.sql.
+
+## v2.12.0 (3 dic 2026)
+- Pagos: **Balance** automático en el Inicio (todo lo que entró − todo lo que salió desde la fecha de inicio, negocio + personal; con las reglas de Finanzas). Debajo, hasta 3 opciones de "Puedes adelantar" solo cuando hay dinero libre de verdad (ya descontado el laboratorio por pagar y los gastos sueltos de la semana; sin nóminas).
+- Registrar Personal: elegir un pago pendiente del calendario (se palomea o abona ahí mismo, sin contarlo doble).
+- Más: empezar el balance desde una fecha, de cero o con un saldo.
+
 ## v2.11.0 (3 dic 2026)
 - Pagos: Inicio nuevo (hoy te toca, avance del mes en anillo, gastado hoy, pendientes plegados). Calendario mensual en cuadrícula: cada día muestra lo que falta, ✓ al liquidar, amarillo si se atrasa y rojo después de 7 días. Abonos en cualquier pago (se van sumando hasta liquidar). Colores por tipo al registrar (personal morado, negocio verde azulado, ingreso verde). Versión de computadora en 3 columnas. Sin textos explicativos.
 

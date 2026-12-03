@@ -14,6 +14,7 @@ export type Datos = {
   deudas: DeudaV[]; personal: Mov[]; frecuentes: { tipo: string; concepto: string; veces: number }[]
   finanzas: { total: number; porSucursal: Record<string, number> }
   finanzasRows: FilaFin[]; empleados: Empleado[]
+  balance?: { desde: string; saldo: number; dinero: number; debe: number; cuentas: { efectivo: number; tarjeta: number; usd: number }; entraHoy: number; saleHoy: number; labPorPagar: number; nLab: number; sueltosSemana: number; libre: number }
 }
 
 export const $ = (n: number) => '$' + (Math.round(n * 100) / 100).toLocaleString('es-MX', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })
@@ -210,9 +211,9 @@ export function Hoja({ titulo, onCerrar, children }: { titulo: string; onCerrar:
 export const inp = 'w-full px-3 py-2.5 text-[15px] border border-zinc-300 rounded-xl bg-white focus:outline-none focus:border-[#0D9488]'
 export const lbl = 'block text-[12px] text-zinc-500 mb-1'
 
-export function DetallePago({ i, tc, empleados = [], onCerrar, onCambio }: { i: Item; tc: number; empleados?: Empleado[]; onCerrar: () => void; onCambio: () => void }) {
+export function DetallePago({ i, tc, empleados = [], montoInicial, onCerrar, onCambio }: { i: Item; tc: number; empleados?: Empleado[]; montoInicial?: number; onCerrar: () => void; onCambio: () => void }) {
   const negocio = i.ambito === 'optica'
-  const [aFinanzas, setAFinanzas] = useState(negocio && !i.gastoId)
+  const [aFinanzas, setAFinanzas] = useState(negocio && !i.gastoId && i.origen !== 'deuda')
   const [metodo, setMetodo] = useState(i.metodo || (i.moneda === 'USD' ? 'dolares' : 'efectivo'))
   const [cat, setCat] = useState(catFinanzas(i))
   const [suc, setSuc] = useState(i.sucursal && SUCURSALES.includes(i.sucursal) ? i.sucursal : 'General')
@@ -225,7 +226,7 @@ export function DetallePago({ i, tc, empleados = [], onCerrar, onCambio }: { i: 
   const [monto, setMonto] = useState(String(i.montoOriginal))
   const [adelante, setAdelante] = useState(false)
   const yaAbonado = i.estado === 'parcial' ? Number(i.montoPagado ?? 0) : 0
-  const [pagado, setPagado] = useState(String(i.estado === 'pagado' ? Number(i.montoPagado ?? i.monto) : Math.round(restante(i) * 100) / 100))
+  const [pagado, setPagado] = useState(String(i.estado === 'pagado' ? Number(i.montoPagado ?? i.monto) : montoInicial ?? Math.round(restante(i) * 100) / 100))
   const [fechaPago, setFechaPago] = useState(i.fechaPago ?? new Date().toLocaleDateString('en-CA', { timeZone: 'America/Tijuana' }))
   const [notas, setNotas] = useState(i.estado === 'pagado' ? (i.notas ?? '') : '')
   const [guardando, setGuardando] = useState(false)
@@ -590,7 +591,7 @@ export function movimientos(d: Datos, desde: string, hasta: string): Mvto[] {
   const out: Mvto[] = []
   for (const r of d.finanzasRows ?? []) if (enRango(r.fecha))
     out.push({ key: 'f' + r.id, fecha: r.fecha, tipo: 'negocio', concepto: r.concepto || CAT_LABEL[r.categoria] || 'Egreso', monto: Number(r.monto), detalle: [CAT_LABEL[r.categoria] ?? r.categoria, r.sucursal].filter(Boolean).join(' · '), discreto: false })
-  for (const i of d.items) if (i.ambito === 'personal' && !i.presupuesto && (i.estado === 'pagado' || i.estado === 'parcial') && enRango(i.fechaPago))
+  for (const i of d.items) if (i.ambito === 'personal' && !i.presupuesto && i.origen !== 'deuda' && (i.estado === 'pagado' || i.estado === 'parcial') && enRango(i.fechaPago))
     out.push({ key: 'c' + i.key, fecha: i.fechaPago!, tipo: 'personal', concepto: i.nombre, monto: Number(i.montoPagado ?? i.monto), detalle: 'Pago fijo', discreto: false })
   for (const m of d.personal) if (enRango(m.fecha)) {
     const v = m.moneda === 'USD' ? Number(m.monto) * d.tc : Number(m.monto)
@@ -720,5 +721,36 @@ export function DiaDetalle({ items, f, hoy, onSel }: { items: Item[]; f: string;
       {r.delDia.length ? <div className="mt-1 divide-y divide-zinc-100">{[...r.delDia].sort((a, b) => Number(!pendiente(a)) - Number(!pendiente(b))).map(i => <FilaPago key={i.key} i={i} onSel={onSel} />)}</div>
         : <p className="pt-2 text-[13.5px] text-zinc-400">—</p>}
     </section>
+  )
+}
+
+// ── Pasar dinero entre cuentas (el balance no cambia) ────────────
+export const CUENTAS: [string, string][] = [['efectivo', 'Efectivo'], ['tarjeta', 'Tarjeta'], ['usd', 'Dólares']]
+export function PasarDinero({ tc, onCerrar, onCambio }: { tc: number; onCerrar: () => void; onCambio: () => void }) {
+  const [de, setDe] = useState('efectivo'), [a, setA] = useState('tarjeta')
+  const [m, setM] = useState(''), [recibe, setRecibe] = useState('')
+  const [g, setG] = useState(false), [err, setErr] = useState('')
+  const conUsd = de === 'usd' || a === 'usd'
+  const sugerido = !Number(m) ? '' : de === 'usd' ? String(Math.round(Number(m) * tc * 100) / 100) : a === 'usd' ? String(Math.round(Number(m) / tc * 100) / 100) : m
+  const guardar = async () => {
+    const md = Number(m), ma = conUsd ? Number(recibe || sugerido) : md
+    if (de === a) { setErr('Elige dos cuentas distintas'); return }
+    if (!(md > 0) || !(ma > 0)) { setErr('Escribe un monto'); return }
+    setG(true); setErr('')
+    try { await post({ accion: 'traspaso', de, a, monto_de: md, monto_a: ma }); onCambio() } catch (e) { setErr(e instanceof Error ? e.message : 'Error'); setG(false) }
+  }
+  return (
+    <Hoja titulo="Pasar dinero" onCerrar={onCerrar}>
+      <p className="text-[12.5px] text-zinc-500 mb-1">De</p>
+      <Chips opciones={CUENTAS} valor={de} onChange={v => { setDe(v); setErr('') }} />
+      <p className="text-[12.5px] text-zinc-500 mt-3 mb-1">A</p>
+      <Chips opciones={CUENTAS} valor={a} onChange={v => { setA(v); setErr('') }} />
+      <input inputMode="decimal" value={m} onChange={e => { setM(e.target.value.replace(/[^\d.]/g, '')); setErr('') }}
+        placeholder={de === 'usd' ? 'Dólares que salen' : 'Monto'} className={inp + ' mt-4'} />
+      {conUsd && <input inputMode="decimal" value={recibe} onChange={e => setRecibe(e.target.value.replace(/[^\d.]/g, ''))}
+        placeholder={`Recibes ${sugerido ? (a === 'usd' ? 'US$' : '$') + sugerido : ''}`} className={inp + ' mt-2'} />}
+      {err && <p className="text-[13px] text-red-600 mt-2">{err}</p>}
+      <button disabled={g} onClick={guardar} className="w-full mt-4 py-3 rounded-xl bg-[#0D9488] text-white text-[15px] font-semibold disabled:opacity-40">{g ? 'Guardando…' : 'Pasar'}</button>
+    </Hoja>
   )
 }

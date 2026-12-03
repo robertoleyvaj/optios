@@ -40,8 +40,9 @@ export default function PagosRegistrar() {
   useEffect(() => { montoRef.current?.focus() }, [])
   useEffect(() => { setLiga(null); setErr(''); setConcepto('') }, [tipo])
 
-  const candidatos = useMemo(() => !d ? [] : d.items.filter(i => i.ambito === 'optica' && !i.presupuesto && pendiente(i)
-    && i.fecha >= sumarDias(hoy, -20) && i.fecha <= sumarDias(hoy, 7)), [d, hoy])
+  // Pagos pendientes del calendario para ligar (negocio o personal, según la pestaña)
+  const candidatos = useMemo(() => !d || tipo === 'ingreso' ? [] : d.items.filter(i => i.ambito === (tipo === 'negocio' ? 'optica' : 'personal') && !i.presupuesto && pendiente(i)
+    && i.fecha >= sumarDias(hoy, -30) && i.fecha <= sumarDias(hoy, 10)), [d, hoy, tipo])
   // Tus conceptos más usados (sin los discretos), solo texto
   const recientes = useMemo(() => (d?.frecuentes ?? [])
     .filter(x => x.tipo === (tipo === 'ingreso' ? 'ingreso' : 'gasto') && !(d?.discretos ?? []).some(z => x.concepto.includes(z)))
@@ -71,6 +72,12 @@ export default function PagosRegistrar() {
           ...(liga ? { pago_key: liga.pagoKey, fecha_vencimiento: liga.fechaOriginal } : {}),
         })
         setListo(`${$(valor)} guardado en Finanzas${liga ? ` · ${liga.nombre} palomeado` : ''}`)
+      } else if (liga) {
+        // Pago fijo personal del calendario: se palomea (o se abona) ahí mismo, sin registrarlo dos veces
+        const total = (liga.estado === 'parcial' ? Number(liga.montoPagado ?? 0) : 0) + valor
+        await post({ accion: 'pagar', pago_key: liga.pagoKey, fecha_vencimiento: liga.fechaOriginal, parcial: total < liga.monto - 0.5,
+          monto_pagado: Math.round(total * 100) / 100, fecha_pago: fecha, metodo_pago: metodo })
+        setListo(`${$(valor)} · ${liga.nombre} ${total < liga.monto - 0.5 ? 'abonado' : 'palomeado'}`)
       } else {
         await post({ accion: 'personal', tipo: tipo === 'ingreso' ? 'ingreso' : 'gasto', monto: valor, concepto: conceptoFinal, fecha, metodo_pago: metodo })
         setListo(`${$(valor)} guardado`)
@@ -107,7 +114,7 @@ export default function PagosRegistrar() {
         <input value={concepto} onChange={e => setConcepto(e.target.value)} enterKeyHint="done"
           placeholder={tipo === 'negocio' ? (conceptoFinal || 'Concepto') : tipo === 'ingreso' ? '¿De qué fue?' : '¿En qué fue?'}
           className="w-full px-4 py-3 rounded-2xl bg-white border border-zinc-100 text-[16px] focus:outline-none focus:border-zinc-300" />
-        {tipo !== 'negocio' && recientes.length > 0 && (
+        {tipo !== 'negocio' && !liga && recientes.length > 0 && (
           <div className="flex gap-1.5 overflow-x-auto mt-2 pb-0.5 [scrollbar-width:none]">
             {recientes.map(c => (
               <button key={c} onClick={() => setConcepto(c)}
@@ -115,7 +122,7 @@ export default function PagosRegistrar() {
             ))}
           </div>
         )}
-        {tipo === 'negocio' && (liga
+        {tipo !== 'ingreso' && (liga
           ? <p className="flex items-center gap-1.5 mt-2 text-[13px] text-teal-800">Pago del calendario: <b className="font-semibold">{liga.nombre}</b><button onClick={() => { setLiga(null); setConcepto('') }} aria-label="Quitar" className="text-zinc-400"><X className="w-4 h-4" /></button></p>
           : candidatos.length > 0 && <button onClick={() => setVerPend(true)} className="flex items-center gap-0.5 mt-2 text-[13px] text-[#0D9488] font-medium">¿Es un pago pendiente? ({candidatos.length})<ChevronRight className="w-4 h-4" /></button>)}
       </div>
