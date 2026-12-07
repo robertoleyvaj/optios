@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.14.0 (7 dic 2026)
+- **Horarios** (Fase 1, solo administrador · Equipo → Horarios): armar catorcenas por sucursal o por persona sobre una línea de tiempo de 15 min. Alertas en vivo: sucursal sin nadie (con quién está libre), empalmes, traslado de 15 min que no alcanza, más de 8 h al día o de la jornada semanal (46 h en 2027) como hora extra que autoriza la administración, sin descanso en la semana, sin comida. Festivos de ley calculados solos, días especiales, vacaciones aprobadas y ausencias. Ajustes: personal (plazas Nueva 1 y 2), jornada por año, horario de cada sucursal. Requiere horarios_1_tablas.sql.
+
 ## v2.13.1 (7 dic 2026)
 - Pagos: el Inicio muestra solo el balance (sin desglose por cuenta ni la línea de laboratorio por pagar). En Más, el punto de partida se pone con un solo monto.
 

@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useState, useEffect } from 'react'
 import { APP_VERSION_FULL, APP_BUILD_TITLE } from '@/lib/version'
 import { createClient } from '@/lib/supabase/client'
-import {
+import { CalendarClock,
   LayoutDashboard, ShoppingCart, Users, Package, FlaskConical,
   CalendarDays, FolderOpen, Settings,
   LogOut, Glasses, ChevronDown, Plus, Clock, Wallet, TrendingUp, Star, X, BarChart3, DollarSign, Briefcase, Palmtree, Store, Ticket, Globe, CalendarCheck,
@@ -30,7 +30,7 @@ const CORE = ['dashboard','ventas','pedidos-linea','agenda','expedientes','labor
 
 // Módulos de gestión: solo gerente y admin
 const GESTION_GERENTE = ['inventario','reportes']
-const GESTION_ADMIN   = [...GESTION_GERENTE, 'analitica','finanzas','calendario','tienda','empleados','usuarios','ajustes']
+const GESTION_ADMIN   = [...GESTION_GERENTE, 'analitica','finanzas','calendario','tienda','empleados','usuarios','ajustes','horarios']
 
 // El admin (dueño) no checa asistencia ni pide vacaciones: no es empleado operativo.
 const CORE_ADMIN = CORE.filter(k => !['mi-desempeno', 'checador', 'vacaciones'].includes(k))
@@ -103,6 +103,7 @@ const MENU_GESTION: MenuItem[] = [
     subItems: [
       { href: '/dashboard/empleados', label: 'Empleados', icon: Briefcase, key: 'empleados' },
       { href: '/dashboard/usuarios',  label: 'Usuarios',  icon: Users,     key: 'usuarios' },
+      { href: '/dashboard/horarios',  label: 'Horarios',  icon: CalendarClock, key: 'horarios' },
     ],
   },
   { href: '/dashboard/ajustes',     label: 'Ajustes',          icon: Settings,   key: 'ajustes' },
