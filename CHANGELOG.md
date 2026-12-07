@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.14.1 (7 dic 2026)
+- Al agregar un turno largo se pone su comida en el mismo paso (sugerida a la mitad). Tocar un turno permite cambiarle la hora, agregarle comida o quitarlo. Al elegir "Comida" se acomoda sola dentro del turno de esa persona. horarios_2_febrero_2027.sql precarga el ejemplo de febrero.
+
 ## v2.14.0 (7 dic 2026)
 - **Horarios** (Fase 1, solo administrador · Equipo → Horarios): armar catorcenas por sucursal o por persona sobre una línea de tiempo de 15 min. Alertas en vivo: sucursal sin nadie (con quién está libre), empalmes, traslado de 15 min que no alcanza, más de 8 h al día o de la jornada semanal (46 h en 2027) como hora extra que autoriza la administración, sin descanso en la semana, sin comida. Festivos de ley calculados solos, días especiales, vacaciones aprobadas y ausencias. Ajustes: personal (plazas Nueva 1 y 2), jornada por año, horario de cada sucursal. Requiere horarios_1_tablas.sql.
 

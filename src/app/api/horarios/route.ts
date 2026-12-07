@@ -107,7 +107,14 @@ export async function POST(req: NextRequest) {
         const aus = await cargarAusencias(sb, [p], b.fecha, b.fecha)
         const err = validar(nuevo, todos, cfg, p.nombre, aus)
         if (err) return no(err)
-        const ex = exceso(nuevo, todos, cfg, p.cuenta_jornada)
+        // Turno con su comida en un solo paso
+        const com = tipo === 'turno' && Array.isArray(b.comida) ? b.comida.map(Number) : null
+        const comida = com && minOk(com[0]) && minOk(com[1]) ? { ...nuevo, tipo: 'comida' as const, inicio: com[0], fin: com[1] } : null
+        if (comida) {
+          const ec = validar(comida, [...todos, { ...nuevo, id: '_t' }], cfg, p.nombre, aus)
+          if (ec) return no(ec)
+        }
+        const ex = exceso(nuevo, comida ? [...todos, { ...comida, id: '_c' }] : todos, cfg, p.cuenta_jornada)
         const extra = ex.dia > 0 || ex.semana > 0
         const { data, error } = await sb.from('hor_bloques').insert({
           ...nuevo, periodo_id: per.id, creado_por: g.usuario.id,
@@ -115,8 +122,42 @@ export async function POST(req: NextRequest) {
           extra_por: extra && esAdmin ? g.usuario.id : null, extra_at: extra && esAdmin ? new Date().toISOString() : null,
         }).select('*').single()
         if (error) return no(error.message, 500)
+        if (comida) {
+          const { error: e2 } = await sb.from('hor_bloques').insert({ ...comida, periodo_id: per.id, creado_por: g.usuario.id })
+          if (e2) { await sb.from('hor_bloques').delete().eq('id', data.id); return no(e2.message, 500) }
+        }
         await sb.from('hor_periodos').update({ updated_at: new Date().toISOString() }).eq('id', per.id)
         return ok(data)
+      }
+
+      // Cambiar la hora de un turno o de una comida
+      case 'editar': {
+        const { data: x } = await sb.from('hor_bloques').select('*').eq('id', String(b.id)).single()
+        if (!x) return no('Ya no existe')
+        if (x.tipo !== 'turno' && x.tipo !== 'comida') return no('Ese bloque no tiene horario')
+        const inicio = Number(b.inicio), fin = Number(b.fin)
+        if (!minOk(inicio) || !minOk(fin)) return no('Hora no válida')
+        const [cfg, perR, blR] = await Promise.all([
+          cargarConfig(sb),
+          sb.from('hor_personal').select('id, usuario_id, nombre, iniciales, puesto, cuenta_jornada, orden').eq('id', x.personal_id).single(),
+          sb.from('hor_bloques').select('*').eq('periodo_id', x.periodo_id),
+        ])
+        const p = perR.data as Personal
+        const todos = ((blR.data ?? []) as Bloque[]).filter(y => y.id !== x.id)
+        const n = { ...x, inicio, fin } as Bloque
+        const comidas = todos.filter(y => y.personal_id === x.personal_id && y.fecha === x.fecha && y.tipo === 'comida' && y.inicio < x.fin && y.fin > x.inicio)
+        const sinComidas = x.tipo === 'turno' ? todos.filter(y => !comidas.includes(y)) : todos
+        const err = validar(n, sinComidas, cfg, p.nombre)
+        if (err) return no(err)
+        if (x.tipo === 'turno' && comidas.some(c => c.inicio < inicio || c.fin > fin)) return no('La comida quedaría fuera del turno. Mueve primero la comida.')
+        const ex = exceso(n, todos, cfg, p.cuenta_jornada)
+        const extra = ex.dia > 0 || ex.semana > 0
+        const { error } = await sb.from('hor_bloques').update({
+          inicio, fin, extra, extra_estado: extra ? (x.extra_estado === 'autorizada' || esAdmin ? 'autorizada' : 'pendiente') : null,
+          ...(extra && esAdmin ? { extra_por: g.usuario.id, extra_at: new Date().toISOString() } : {}),
+        }).eq('id', x.id)
+        if (error) return no(error.message, 500)
+        return ok()
       }
 
       // Quitar un bloque (si es turno, se lleva también la comida que cae dentro)

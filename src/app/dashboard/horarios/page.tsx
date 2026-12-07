@@ -11,7 +11,7 @@ import {
 } from '@/lib/horarios/reglas'
 
 type Datos = { ok: boolean; error?: string; sinTablas?: boolean; inicio: string; fin: string; config: Config; personal: Personal[]; periodo: { id: string; estado: string } | null; bloques: Bloque[]; ausencias: Ausencia[]; periodos: { inicio: string; estado: string }[]; esAdmin: boolean }
-type Hoja = { modo: 'ver'; id: string } | { modo: 'add'; p: string | null; t: 'turno' | 'comida' | 'descanso' | 'ausencia'; s: string; a: number; b: number; motivo: string; err: string }
+type Hoja = { modo: 'ver'; id: string } | { modo: 'add'; p: string | null; t: 'turno' | 'comida' | 'descanso' | 'ausencia'; s: string; a: number; b: number; motivo: string; err: string; conComida?: boolean; ca?: number; cb?: number }
 
 const V0 = 540, V1 = 1200   // 9:00 a 20:00 en la línea de tiempo
 const pc = (m: number) => ((m - V0) / (V1 - V0)) * 100
@@ -188,9 +188,8 @@ function Horarios() {
         </>
       )}
 
-      {hoja && d.periodo && <HojaBloque hoja={hoja} setHoja={setHoja} d={d} dia={dia} onGuardar={async body => {
-        const ok = await accion({ ...body, periodo_id: d.periodo!.id }, body.accion === 'quitar' ? 'Quitado' : 'Agregado'); if (ok) setHoja(null)
-      }} />}
+      {hoja && d.periodo && <HojaBloque hoja={hoja} setHoja={setHoja} d={d} dia={dia} periodoId={d.periodo.id}
+        onListo={async msg => { setHoja(null); setAviso(msg); await cargar() }} />}
     </div>
   )
 }
@@ -305,67 +304,141 @@ function ResumenHoras({ P, B, cfg, inicio }: { P: Personal[]; B: Bloque[]; cfg: 
   )
 }
 
-function HojaBloque({ hoja, setHoja, d, dia, onGuardar }: { hoja: Hoja; setHoja: (h: Hoja | null) => void; d: Datos; dia: string; onGuardar: (b: Record<string, unknown>) => Promise<void> }) {
+// Comida sugerida: una hora a la mitad del turno, en múltiplos de 30 min
+const comidaSugerida = (a: number, b: number): [number, number] => {
+  const m = Math.round(((a + b) / 2 - 30) / 30) * 30
+  const ini = Math.max(a + 60, Math.min(m, b - 120))
+  return [ini, ini + 60]
+}
+
+function HojaBloque({ hoja, setHoja, d, dia, periodoId, onListo }: { hoja: Hoja; setHoja: (h: Hoja | null) => void; d: Datos; dia: string; periodoId: string; onListo: (msg: string) => Promise<void> }) {
   const [g, setG] = useState(false)
+  const [err, setErr] = useState('')
   const P = d.personal, cfg = d.config
   const cerrar = () => setHoja(null)
-  const guardar = async (b: Record<string, unknown>) => { setG(true); await onGuardar(b); setG(false) }
+  const horas: number[] = []; for (let m = V0 - 60; m <= V1 + 60; m += 15) horas.push(m)
+  const Hora = ({ v, on, desde }: { v: number; on: (n: number) => void; desde?: boolean }) => (
+    <select value={v} onChange={e => on(Number(e.target.value))} className="flex-1 px-3 py-2 rounded-xl border border-zinc-200 bg-white text-[13px]">
+      {(desde ? horas.slice(0, -1) : horas.slice(1)).map(m => <option key={m} value={m}>{hhmm(m)}</option>)}
+    </select>
+  )
+  const correr = async (pasos: Record<string, unknown>[], msg: string) => {
+    setG(true); setErr('')
+    try { for (const b of pasos) await post({ periodo_id: periodoId, ...b }); await onListo(msg) }
+    catch (e) { setErr(e instanceof Error ? e.message : 'Error'); setG(false) }
+  }
+
   let cuerpo: React.ReactNode
   if (hoja.modo === 'ver') {
     const x = d.bloques.find(b => b.id === hoja.id)
     if (!x) return null
     const p = P.find(q => q.id === x.personal_id)
-    cuerpo = <>
-      <p className="text-[12px] text-zinc-500">{p?.nombre}</p>
-      <p className="text-[19px] font-semibold">{x.tipo === 'turno' ? x.sucursal : x.tipo === 'comida' ? 'Comida' : x.tipo === 'descanso' ? 'Descanso' : x.motivo || 'Ausencia'}</p>
-      {(x.tipo === 'turno' || x.tipo === 'comida') && <p className="text-[14px] text-zinc-500">{hhmm(x.inicio)} – {hhmm(x.fin)}{x.extra ? ` · hora extra ${x.extra_estado}` : ''}</p>}
-      <button disabled={g} onClick={() => guardar({ accion: 'quitar', id: x.id })} className="w-full mt-4 py-3 rounded-xl bg-red-600 text-white text-[14px] font-semibold disabled:opacity-50">Quitar</button>
-    </>
-  } else {
-    const h = hoja
-    const set = (c: Partial<Extract<Hoja, { modo: 'add' }>>) => setHoja({ ...h, ...c, err: '' })
-    const nuevo = (pid: string) => ({ personal_id: pid, fecha: dia, tipo: h.t, sucursal: h.t === 'turno' ? h.s : null, inicio: h.t === 'turno' || h.t === 'comida' ? h.a : 0, fin: h.t === 'turno' || h.t === 'comida' ? h.b : 1440 })
-    const motivo = (pid: string) => validar(nuevo(pid), d.bloques, cfg, P.find(p => p.id === pid)?.nombre ?? '', d.ausencias)
-    const sel = h.p ? P.find(p => p.id === h.p) : null
-    const ex = sel && !motivo(sel.id) ? exceso(nuevo(sel.id), d.bloques, cfg, sel.cuenta_jornada) : null
-    const horas: number[] = []; for (let m = V0; m <= V1; m += 15) horas.push(m)
-    cuerpo = <>
-      <p className="text-[12px] text-zinc-500">{DIAS_CORTOS[diaSemana(dia) - 1]} {Number(dia.slice(8))} de {MESES[Number(dia.slice(5, 7)) - 1]}</p>
-      <p className="text-[19px] font-semibold">{h.t === 'turno' ? h.s : 'Agregar'}</p>
-      <div className="grid grid-cols-4 bg-zinc-100 rounded-xl p-[3px] gap-[3px] my-3 text-[12.5px]">
-        {([['turno', 'Turno'], ['comida', 'Comida'], ['descanso', 'Descanso'], ['ausencia', 'Ausencia']] as const).map(([k, t]) => <button key={k} onClick={() => set({ t: k })} className={`py-1.5 rounded-[9px] ${h.t === k ? 'bg-white shadow-sm font-semibold' : 'text-zinc-500'}`}>{t}</button>)}
-      </div>
-      {h.t === 'turno' && <div className="flex flex-wrap gap-1.5">{SUCURSALES.map(s => (
-        <button key={s} onClick={() => set({ s })} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12.5px]" style={h.s === s ? { background: tint(COLOR[s], 20), borderColor: COLOR[s] } : { borderColor: '#e4e4e7' }}>
-          <span className="w-2 h-2 rounded-full" style={{ background: COLOR[s] }} />{s}</button>))}</div>}
-      {h.t === 'ausencia' && <div className="flex gap-1.5">{['Vacaciones', 'Permiso', 'Incapacidad'].map(m => <button key={m} onClick={() => set({ motivo: m })} className={`px-3 py-1.5 rounded-full border text-[12.5px] ${(h.motivo || 'Permiso') === m ? 'bg-zinc-900 text-white border-zinc-900' : 'border-zinc-200'}`}>{m}</button>)}</div>}
-      {(h.t === 'turno' || h.t === 'comida') && <div className="flex items-center gap-2 mt-3 text-[13px]">
-        <select value={h.a} onChange={e => set({ a: Number(e.target.value) })} className="flex-1 px-3 py-2 rounded-xl border border-zinc-200 bg-white">{horas.slice(0, -1).map(m => <option key={m} value={m}>{hhmm(m)}</option>)}</select>
-        <span className="text-zinc-400">a</span>
-        <select value={h.b} onChange={e => set({ b: Number(e.target.value) })} className="flex-1 px-3 py-2 rounded-xl border border-zinc-200 bg-white">{horas.slice(1).map(m => <option key={m} value={m}>{hhmm(m)}</option>)}</select>
-      </div>}
-      <p className="text-[12px] text-zinc-500 mt-3 mb-1">¿Quién?</p>
-      <div className="flex flex-wrap gap-1.5">{P.map(p => {
-        const no = motivo(p.id)
-        return <button key={p.id} title={no ?? ''} onClick={() => set({ p: p.id })} className={`px-3 py-1.5 rounded-full border text-[12.5px] ${h.p === p.id ? 'bg-zinc-900 text-white border-zinc-900' : 'border-zinc-200'} ${no && h.p !== p.id ? 'opacity-40' : ''}`}>{p.nombre}</button>
-      })}</div>
-      {sel && motivo(sel.id) && <p className="mt-3 text-[13px] text-red-600 leading-snug">{motivo(sel.id)}</p>}
-      {ex && (ex.dia > 0 || ex.semana > 0) && <div className="mt-3 px-3 py-2.5 rounded-xl bg-amber-50 text-amber-800 text-[13px] leading-snug">
-        <Clock className="w-3.5 h-3.5 inline -mt-0.5 mr-1" />Con esto {sel!.nombre} se pasa {ex.dia > 0 ? `${hTxt(ex.dia)} h de las ${cfg.maxDia} del día` : ''}{ex.dia > 0 && ex.semana > 0 ? ' y ' : ''}{ex.semana > 0 ? `${hTxt(ex.semana)} h de las ${jornadaMax(cfg, dia)} de la semana` : ''}. Es hora extra: {d.esAdmin ? 'queda autorizada por ti.' : 'necesita autorización de la administración.'}
-      </div>}
-      {h.err && <p className="mt-3 text-[13px] text-red-600">{h.err}</p>}
-      <button disabled={g || !h.p || !!(sel && motivo(sel.id))} onClick={() => guardar({ accion: 'agregar', personal_id: h.p, fecha: dia, tipo: h.t, sucursal: h.s, inicio: h.a, fin: h.b, motivo: h.motivo || 'Permiso' })}
-        className="w-full mt-4 py-3 rounded-xl bg-zinc-900 text-white text-[14px] font-semibold disabled:opacity-30">{ex && (ex.dia > 0 || ex.semana > 0) ? 'Agregar con hora extra' : 'Agregar'}</button>
-    </>
+    return <VerBloque x={x} nombre={p?.nombre ?? ''} d={d} Hora={Hora} g={g} err={err} cerrar={cerrar}
+      onEditar={(a, b) => correr([{ accion: 'editar', id: x.id, inicio: a, fin: b }], 'Cambiado')}
+      onQuitar={() => correr([{ accion: 'quitar', id: x.id }], 'Quitado')}
+      onComida={() => { const [a, b] = comidaSugerida(x.inicio, x.fin); setHoja({ modo: 'add', p: x.personal_id, t: 'comida', s: x.sucursal ?? SUCURSALES[0], a, b, motivo: '', err: '' }) }} />
   }
+  const h = hoja
+  const set = (c: Partial<Extract<Hoja, { modo: 'add' }>>) => { setErr(''); setHoja({ ...h, ...c, err: '' }) }
+  // Al cambiar a "Comida", se acomoda sola dentro del turno de esa persona (1 h a la mitad)
+  const aTipo = (t: Extract<Hoja, { modo: 'add' }>['t']) => {
+    if (t === 'comida') {
+      const tu = h.p ? d.bloques.find(b => b.personal_id === h.p && b.fecha === dia && b.tipo === 'turno') : null
+      const [a, b] = tu ? comidaSugerida(tu.inicio, tu.fin) : [h.a, h.a + 60]
+      return set({ t, a, b })
+    }
+    set({ t })
+  }
+  const aPersona = (pid: string) => {
+    if (h.t === 'comida') {
+      const tu = d.bloques.find(b => b.personal_id === pid && b.fecha === dia && b.tipo === 'turno')
+      if (tu && !(tu.inicio <= h.a && tu.fin >= h.b)) { const [a, b] = comidaSugerida(tu.inicio, tu.fin); return set({ p: pid, a, b }) }
+    }
+    set({ p: pid })
+  }
+  const largo = h.t === 'turno' && h.b - h.a > 5 * 60
+  const conComida = largo && h.conComida !== false
+  const [sca, scb] = comidaSugerida(h.a, h.b)
+  const ca = h.ca ?? sca, cb = h.cb ?? scb
+  const nuevo = (pid: string) => ({ personal_id: pid, fecha: dia, tipo: h.t, sucursal: h.t === 'turno' ? h.s : null, inicio: h.t === 'turno' || h.t === 'comida' ? h.a : 0, fin: h.t === 'turno' || h.t === 'comida' ? h.b : 1440 })
+  const motivo = (pid: string) => validar(nuevo(pid), d.bloques, cfg, P.find(p => p.id === pid)?.nombre ?? '', d.ausencias)
+  const sel = h.p ? P.find(p => p.id === h.p) : null
+  // Si lleva comida, las horas se cuentan ya sin ella
+  const conTodo = sel && conComida ? [...d.bloques, { id: '_c', personal_id: sel.id, fecha: dia, tipo: 'comida' as const, sucursal: h.s, inicio: ca, fin: cb }] : d.bloques
+  const ex = sel && !motivo(sel.id) ? exceso(nuevo(sel.id), conTodo, cfg, sel.cuenta_jornada) : null
+  const hayExtra = !!ex && (ex.dia > 0 || ex.semana > 0)
+  const tieneTurno = (pid: string) => d.bloques.some(b => b.personal_id === pid && b.fecha === dia && b.tipo === 'turno')
+  const personas = h.t === 'comida' ? P.filter(p => tieneTurno(p.id)) : P
+  cuerpo = <>
+    <p className="text-[12px] text-zinc-500">{DIAS_CORTOS[diaSemana(dia) - 1]} {Number(dia.slice(8))} de {MESES[Number(dia.slice(5, 7)) - 1]}</p>
+    <p className="text-[19px] font-semibold">{h.t === 'turno' ? h.s : 'Agregar'}</p>
+    <div className="grid grid-cols-4 bg-zinc-100 rounded-xl p-[3px] gap-[3px] my-3 text-[12.5px]">
+      {([['turno', 'Turno'], ['comida', 'Comida'], ['descanso', 'Descanso'], ['ausencia', 'Ausencia']] as const).map(([k, t]) => <button key={k} onClick={() => aTipo(k)} className={`py-1.5 rounded-[9px] ${h.t === k ? 'bg-white shadow-sm font-semibold' : 'text-zinc-500'}`}>{t}</button>)}
+    </div>
+    {h.t === 'turno' && <div className="flex flex-wrap gap-1.5">{SUCURSALES.map(s => (
+      <button key={s} onClick={() => set({ s })} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12.5px]" style={h.s === s ? { background: tint(COLOR[s], 20), borderColor: COLOR[s] } : { borderColor: '#e4e4e7' }}>
+        <span className="w-2 h-2 rounded-full" style={{ background: COLOR[s] }} />{s}</button>))}</div>}
+    {h.t === 'ausencia' && <div className="flex gap-1.5">{['Vacaciones', 'Permiso', 'Incapacidad'].map(m => <button key={m} onClick={() => set({ motivo: m })} className={`px-3 py-1.5 rounded-full border text-[12.5px] ${(h.motivo || 'Permiso') === m ? 'bg-zinc-900 text-white border-zinc-900' : 'border-zinc-200'}`}>{m}</button>)}</div>}
+    {(h.t === 'turno' || h.t === 'comida') && <div className="flex items-center gap-2 mt-3">
+      <Hora v={h.a} desde on={a => set({ a, b: Math.max(h.b, a + 15), ca: undefined, cb: undefined })} /><span className="text-zinc-400 text-[13px]">a</span><Hora v={h.b} on={b => set({ b, ca: undefined, cb: undefined })} />
+    </div>}
+    {largo && <div className="mt-3 rounded-xl bg-amber-50/60 border border-amber-100 px-3 py-2.5">
+      <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={conComida} onChange={e => set({ conComida: e.target.checked })} className="accent-amber-600" /><Coffee className="w-3.5 h-3.5 text-amber-700" />Con comida</label>
+      {conComida && <div className="flex items-center gap-2 mt-2"><Hora v={ca} desde on={a => set({ ca: a, cb: a + 60 })} /><span className="text-zinc-400 text-[13px]">a</span><Hora v={cb} on={b => set({ ca, cb: b })} /></div>}
+    </div>}
+    <p className="text-[12px] text-zinc-500 mt-3 mb-1">¿Quién?</p>
+    {personas.length ? <div className="flex flex-wrap gap-1.5">{personas.map(p => {
+      const no = motivo(p.id)
+      return <button key={p.id} title={no ?? ''} onClick={() => aPersona(p.id)} className={`px-3 py-1.5 rounded-full border text-[12.5px] ${h.p === p.id ? 'bg-zinc-900 text-white border-zinc-900' : 'border-zinc-200'} ${no && h.p !== p.id ? 'opacity-40' : ''}`}>{p.nombre}</button>
+    })}</div> : <p className="text-[13px] text-zinc-500">Nadie tiene turno este día todavía. Primero agrega un turno.</p>}
+    {sel && motivo(sel.id) && <p className="mt-3 text-[13px] text-red-600 leading-snug">{motivo(sel.id)}</p>}
+    {hayExtra && <div className="mt-3 px-3 py-2.5 rounded-xl bg-amber-50 text-amber-800 text-[13px] leading-snug">
+      <Clock className="w-3.5 h-3.5 inline -mt-0.5 mr-1" />Con esto {sel!.nombre} se pasa {ex!.dia > 0 ? `${hTxt(ex!.dia)} h de las ${cfg.maxDia} del día` : ''}{ex!.dia > 0 && ex!.semana > 0 ? ' y ' : ''}{ex!.semana > 0 ? `${hTxt(ex!.semana)} h de las ${jornadaMax(cfg, dia)} de la semana` : ''}. Es hora extra: {d.esAdmin ? 'queda autorizada por ti.' : 'necesita autorización de la administración.'}
+    </div>}
+    {err && <p className="mt-3 text-[13px] text-red-600 leading-snug">{err}</p>}
+    <button disabled={g || !h.p || !!(sel && motivo(sel.id))}
+      onClick={() => correr([
+        { accion: 'agregar', personal_id: h.p, fecha: dia, tipo: h.t, sucursal: h.s, inicio: h.a, fin: h.b, motivo: h.motivo || 'Permiso', ...(conComida ? { comida: [ca, cb] } : {}) },
+      ], 'Agregado')}
+      className="w-full mt-4 py-3 rounded-xl bg-zinc-900 text-white text-[14px] font-semibold disabled:opacity-30">{g ? 'Guardando…' : hayExtra ? 'Agregar con hora extra' : 'Agregar'}</button>
+  </>
+  return <Modal cerrar={cerrar}>{cuerpo}</Modal>
+}
+
+function Modal({ cerrar, children }: { cerrar: () => void; children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true">
       <button aria-label="Cerrar" onClick={cerrar} className="absolute inset-0 bg-black/30" />
-      <div className="relative w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl p-5" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)' }}>
+      <div className="relative w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[92dvh] overflow-y-auto" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)' }}>
         <button onClick={cerrar} aria-label="Cerrar" className="absolute right-4 top-4 text-zinc-400"><X className="w-5 h-5" /></button>
-        {cuerpo}
+        {children}
       </div>
     </div>
+  )
+}
+
+function VerBloque({ x, nombre, d, Hora, g, err, cerrar, onEditar, onQuitar, onComida }: {
+  x: Bloque; nombre: string; d: Datos; Hora: (p: { v: number; on: (n: number) => void; desde?: boolean }) => React.ReactElement; g: boolean; err: string
+  cerrar: () => void; onEditar: (a: number, b: number) => void; onQuitar: () => void; onComida: () => void
+}) {
+  const [a, setA] = useState(x.inicio), [b, setB] = useState(x.fin)
+  const conHora = x.tipo === 'turno' || x.tipo === 'comida'
+  const tieneComida = x.tipo === 'turno' && d.bloques.some(c => c.personal_id === x.personal_id && c.fecha === x.fecha && c.tipo === 'comida' && c.inicio >= x.inicio && c.fin <= x.fin)
+  const cambio = a !== x.inicio || b !== x.fin
+  return (
+    <Modal cerrar={cerrar}>
+      <p className="text-[12px] text-zinc-500">{nombre}</p>
+      <p className="text-[19px] font-semibold flex items-center gap-2">
+        {x.tipo === 'turno' && <span className="w-2.5 h-2.5 rounded-full" style={{ background: COLOR[x.sucursal!] }} />}
+        {x.tipo === 'turno' ? x.sucursal : x.tipo === 'comida' ? 'Comida' : x.tipo === 'descanso' ? 'Descanso' : x.motivo || 'Ausencia'}
+      </p>
+      {x.extra && <p className="text-[12.5px] text-amber-700 mt-0.5">Hora extra · {x.extra_estado}</p>}
+      {conHora && <div className="flex items-center gap-2 mt-3"><Hora v={a} desde on={n => { setA(n); if (b <= n) setB(n + 15) }} /><span className="text-zinc-400 text-[13px]">a</span><Hora v={b} on={setB} /></div>}
+      {err && <p className="mt-3 text-[13px] text-red-600 leading-snug">{err}</p>}
+      {conHora && cambio && <button disabled={g} onClick={() => onEditar(a, b)} className="w-full mt-3 py-3 rounded-xl bg-zinc-900 text-white text-[14px] font-semibold disabled:opacity-40">{g ? 'Guardando…' : 'Guardar cambio'}</button>}
+      {x.tipo === 'turno' && !tieneComida && !cambio && <button onClick={onComida} className="w-full mt-3 py-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-[14px] font-semibold flex items-center justify-center gap-2"><Coffee className="w-4 h-4" />Agregar comida</button>}
+      <button disabled={g} onClick={onQuitar} className="w-full mt-2 py-3 rounded-xl text-red-600 text-[14px] font-semibold hover:bg-red-50 disabled:opacity-40">Quitar</button>
+    </Modal>
   )
 }
 
