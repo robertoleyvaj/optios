@@ -8,7 +8,7 @@ import { sumarDias, pendiente, restante, type Item } from '@/lib/calendario/moto
 import { getUsuarioLocal } from '@/lib/session'
 import {
   usePagos, movimientos, sumar, hoyTJ, fechaLarga, MESES, $, DetallePago, Dona, FilaPago, card,
-  CalMes, DiaDetalle, Deudas, PasarDinero,
+  CalMes, DiaDetalle, Deudas,
 } from '@/components/pagos/comun'
 
 export default function PagosInicio() {
@@ -19,8 +19,6 @@ export default function PagosInicio() {
   const [montoSug, setMontoSug] = useState<number | undefined>(undefined)
   const [dia, setDia] = useState(hoy)
   const [verPend, setVerPend] = useState(false)
-  const [verCtas, setVerCtas] = useState(false)
-  const [pasar, setPasar] = useState(false)
   const nombre = (getUsuarioLocal().apodo || getUsuarioLocal().nombre || '').split(' ')[0]
 
   const c = useMemo(() => {
@@ -79,20 +77,6 @@ export default function PagosInicio() {
           <div className="p-4">
             <p className="text-[12px] text-zinc-500">Balance</p>
             <p className={`text-[30px] font-bold tracking-tight tabular-nums leading-tight ${b.saldo < 0 ? 'text-red-600' : 'text-zinc-900'}`}>{b.saldo < 0 ? '−' : ''}{$(Math.abs(b.saldo))}</p>
-            <button onClick={() => setVerCtas(!verCtas)} className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-zinc-200 text-[12.5px] text-zinc-600 tabular-nums">
-              Tienes {$(b.dinero)}<ChevronDown className={`w-3.5 h-3.5 transition-transform ${verCtas ? 'rotate-180' : ''}`} />
-            </button>
-            {verCtas && b.cuentas && (
-              <div className="mt-2 divide-y divide-zinc-100 text-[13.5px] tabular-nums">
-                <p className="flex justify-between py-2"><span>Efectivo</span><span>{$(b.cuentas.efectivo)}</span></p>
-                <p className="flex justify-between py-2"><span>Tarjeta</span><span>{$(b.cuentas.tarjeta)}</span></p>
-                {Math.abs(b.cuentas.usd) >= 0.01 && <p className="flex justify-between py-2"><span>Dólares</span><span>US${Math.round(b.cuentas.usd * 100) / 100} <span className="text-zinc-400">({$(b.cuentas.usd * d.tc)})</span></span></p>}
-                <button onClick={() => setPasar(true)} className="w-full pt-2.5 text-left text-[13px] text-[#0D9488] font-medium">Pasar dinero</button>
-              </div>
-            )}
-            {b.labPorPagar > 0 && (
-              <p className="text-[12.5px] text-zinc-500 tabular-nums mt-2">Por pagar a laboratorio {$(b.labPorPagar)} · quedarías en <span className={b.saldo - b.labPorPagar < 0 ? 'text-red-600' : ''}>{b.saldo - b.labPorPagar < 0 ? '−' : ''}{$(Math.abs(b.saldo - b.labPorPagar))}</span></p>
-            )}
           </div>
           {c.sugerencias.length > 0 && (
             <div className="border-t border-zinc-100 bg-teal-50/40 px-4 py-2.5">
@@ -176,7 +160,6 @@ export default function PagosInicio() {
         </div>
       </div>
 
-      {pasar && <PasarDinero tc={d.tc} onCerrar={() => setPasar(false)} onCambio={() => { setPasar(false); recargar() }} />}
       {sel && <DetallePago i={sel} tc={d.tc} empleados={d.empleados} montoInicial={montoSug} onCerrar={() => { setSel(null); setMontoSug(undefined) }} onCambio={() => { setSel(null); setMontoSug(undefined); recargar() }} />}
     </div>
   )

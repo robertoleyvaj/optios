@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.13.1 (7 dic 2026)
+- Pagos: el Inicio muestra solo el balance (sin desglose por cuenta ni la línea de laboratorio por pagar). En Más, el punto de partida se pone con un solo monto.
+
 ## v2.13.0 (3 dic 2026)
 - Pagos: el balance se lleva por cuenta (efectivo, tarjeta, dólares). En Inicio, "Tienes" se abre con el desglose y "Pasar dinero" (depósitos, cambio de dólares; el balance no cambia). Sin la línea de "debes".
 - Ahora también restan los egresos de caja (bono diario, adelantos, compras, otros); los retiros admin no. Los sueldos se registran solo en Finanzas.
