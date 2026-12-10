@@ -8,7 +8,7 @@ import { useSession } from '@/hooks/useSession'
 import {
   Banknote, CreditCard, Building2, CheckCircle2,
   AlertTriangle, Printer, Clock, Lock, RefreshCw, MapPin,
-  ChevronDown, ChevronRight, Plus, X,
+  ChevronDown, ChevronRight, Plus, X, Pencil,
 } from 'lucide-react'
 
 // ─────────────────────────────────────────
@@ -141,6 +141,10 @@ export default function CajaPage() {
   const [corteIngresos, setCorteIngresos] = useState<{ folio: string; monto: number }[]>([])
   const [corteEgresos, setCorteEgresos]   = useState<{ concepto: string; monto: number }[]>([])
   const [corteUSD, setCorteUSD]           = useState(0)
+  // Admin: corregir o borrar un ingreso/egreso manual
+  const [editMov, setEditMov] = useState<{ tabla: 'gastos' | 'ingresos_caja'; id: string; monto: string; metodo: string; categoria: string; notas: string } | null>(null)
+  const [guardandoMov, setGuardandoMov] = useState(false)
+  const [errorMov, setErrorMov] = useState('')
   const [corteHoy, setCorteHoy]   = useState<CorteGuardado | null>(null)
   const [saldoAnterior, setSaldoAnterior] = useState<number | null>(null)
   const [saldoAnteriorUSD, setSaldoAnteriorUSD] = useState(0)  // remanente en dólares del último cierre
@@ -529,6 +533,77 @@ export default function CajaPage() {
     setShowIngresoForm(false)
     setGuardandoIngreso(false)
     await cargarDatos(usuario.sucursal, usuario.rol)
+  }
+
+  // ── Admin: corregir / borrar un movimiento manual de la caja ──
+  const movAccion = async (accion: 'editar' | 'borrar') => {
+    if (!editMov) return
+    if (accion === 'borrar' && !confirm('¿Borrar este movimiento de la caja? No se puede deshacer.')) return
+    setGuardandoMov(true); setErrorMov('')
+    try {
+      const r = await fetch('/api/caja/movimiento', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accion, tabla: editMov.tabla, id: editMov.id, monto: parseFloat(editMov.monto), metodo_pago: editMov.metodo, categoria: editMov.categoria, notas: editMov.notas }) })
+      const j = await r.json()
+      if (!j.ok) throw new Error(j.error || 'Error')
+      setEditMov(null)
+      await cargarDatos(usuario.sucursal, usuario.rol)
+    } catch (e) { setErrorMov(e instanceof Error ? e.message : 'Error') }
+    setGuardandoMov(false)
+  }
+
+  // ── Reimprimir un corte del historial (con lo que se guardó al cerrarlo) ──
+  const reimprimirCorte = (c: CorteGuardado) => {
+    const fechaFmt = new Date(c.fecha + 'T12:00:00').toLocaleDateString('es-MX', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })
+    const ahora = new Date().toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+    const efe = corteIngresos.reduce((t, p) => t + p.monto, 0), egr = corteEgresos.reduce((t, g) => t + g.monto, 0)
+    const dif = Number(c.diferencia)
+    const win = window.open('', '_blank', 'width=230,height=900')
+    if (!win) return
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Corte de caja (reimpresión)</title>
+<style>
+  @page { size: 58mm auto; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 3.2mm; font-weight: 600; color: #000; background: #fff; width: 48mm; padding: 1mm 1.5mm 4mm 1.5mm; }
+  .hdr { text-align: center; padding-bottom: 2mm; border-bottom: 0.6mm solid #000; margin-bottom: 3mm; }
+  .hdr h1 { font-size: 5mm; font-weight: 900; line-height: 1.15; }
+  .hdr p { font-size: 3mm; margin-top: 1mm; }
+  .re { text-align: center; font-size: 3.2mm; font-weight: 900; border: 0.5mm solid #000; padding: 1mm; margin-bottom: 3mm; }
+  .titulo { text-align: center; font-size: 3.4mm; font-weight: 900; text-transform: uppercase; border-top: 0.4mm solid #000; border-bottom: 0.4mm solid #000; padding: 1.5mm 0; margin: 3mm 0 2mm; }
+  .row { display: flex; justify-content: space-between; gap: 2mm; font-size: 3.2mm; margin: 1.5mm 0; }
+  .row span:first-child { word-break: break-word; }
+  .row span:last-child { text-align: right; white-space: nowrap; font-weight: 700; }
+  .row.big { font-size: 3.8mm; font-weight: 900; border-top: 0.5mm solid #000; border-bottom: 0.5mm solid #000; padding: 2mm 0; margin: 2.5mm 0; }
+  .dif-box { border: 0.5mm solid #000; padding: 2mm; text-align: center; margin: 2.5mm 0; font-size: 3.4mm; font-weight: 900; }
+  .entrega-box { border: 0.7mm solid #000; padding: 2.5mm; text-align: center; margin: 3mm 0; }
+  .entrega-box .num { font-size: 6mm; font-weight: 900; }
+  .notas { border: 0.5mm solid #000; padding: 2mm; font-size: 3mm; margin: 2.5mm 0; line-height: 1.4; }
+  .footer { text-align: center; font-size: 2.8mm; border-top: 0.4mm dashed #000; padding-top: 2mm; margin-top: 3mm; }
+  .tip { display: block; background: #fff8e1; border: 1px solid #e5a; padding: 5px 6px; margin-bottom: 8px; font-size: 9px; line-height: 1.5; }
+  @media print { .tip { display: none; } }
+</style></head><body>
+<div class="tip">Configurar impresion: <b>Margenes → Ninguno</b> · Sin encabezados/pies</div>
+<div class="hdr"><h1>${c.sucursal.toUpperCase()}</h1><p>Corte de caja</p><p>${fechaFmt}</p><p>Cerró: ${c.usuario}</p></div>
+<div class="re">REIMPRESIÓN · ${ahora}</div>
+<div class="row big"><span>VENTAS DEL DÍA</span><span>${fmt$(Number(c.total_ventas))}</span></div>
+<div class="titulo">Ingresos en efectivo</div>
+${corteIngresos.length ? corteIngresos.map(p => `<div class="row"><span>${p.folio || '—'}</span><span>${fmt$(p.monto)}</span></div>`).join('') : '<div class="row"><span>Sin ingresos en efectivo</span><span></span></div>'}
+<div class="row big"><span>TOTAL EFECTIVO</span><span>${fmt$(efe)}</span></div>
+${corteUSD > 0 ? `<div class="row"><span>Dólares</span><span>USD $${corteUSD.toFixed(2)}</span></div>` : ''}
+<div class="titulo">Egresos del cajón</div>
+${corteEgresos.length ? corteEgresos.map(g => `<div class="row"><span>${g.concepto}</span><span>${fmt$(g.monto)}</span></div>`).join('') : '<div class="row"><span>Sin egresos</span><span></span></div>'}
+<div class="row big"><span>TOTAL EGRESOS</span><span>${fmt$(egr)}</span></div>
+<div class="titulo">Cuadre</div>
+<div class="row"><span>Efectivo esperado</span><span>${fmt$(Number(c.efectivo_sistema))}</span></div>
+<div class="row"><span>Conteo físico</span><span>${fmt$(Number(c.efectivo_contado))}</span></div>
+<div class="dif-box">${dif === 0 ? 'Sin diferencia' : dif > 0 ? `Sobrante: +${fmt$(dif)}` : `Faltante: -${fmt$(Math.abs(dif))}`}</div>
+<div class="row"><span>Remanente (siguiente día)</span><span>${fmt$(Number(c.fondo))}</span></div>
+<div class="entrega-box"><div style="font-size:10px;margin-bottom:2px">RETIRO AL SOBRE (PESOS)</div><div class="num">${fmt$(Number(c.entrega))}</div></div>
+${(c.entrega_usd ?? 0) > 0 ? `<div class="row"><span>Retiro en dólares</span><span>USD $${Number(c.entrega_usd).toFixed(2)}</span></div>` : ''}
+${c.notas ? `<div class="notas"><b>Notas:</b> ${c.notas}</div>` : ''}
+<div class="footer">OptiOS · Sistema de Gestión</div>
+</body></html>`)
+    win.document.close()
+    setTimeout(() => { win.print() }, 300)
   }
 
   // ── Imprimir corte ──
@@ -1068,6 +1143,10 @@ ${notas ? `<div class="notas"><b>Notas:</b> ${notas}</div>` : ''}
                       <p className="text-xs text-zinc-400">{catLabel}{esUSD ? ' · USD' : ' · MXN'}</p>
                     </div>
                     <p className="text-sm font-bold text-emerald-600">+{esUSD ? `USD $${Number(g.monto).toFixed(2)}` : fmt$(Number(g.monto))}</p>
+                    {usuario.rol === 'administrador' && (
+                      <button onClick={() => { setErrorMov(''); setEditMov({ tabla: 'ingresos_caja', id: g.id, monto: String(g.monto), metodo: g.metodo_pago ?? 'efectivo', categoria: g.categoria, notas: g.notas ?? '' }) }}
+                        aria-label="Corregir ingreso" className="p-1.5 -mr-1.5 rounded text-zinc-300 hover:text-zinc-700 hover:bg-zinc-100"><Pencil className="w-3.5 h-3.5" /></button>
+                    )}
                   </div>
                 )
               })}
@@ -1199,6 +1278,10 @@ ${notas ? `<div class="notas"><b>Notas:</b> ${notas}</div>` : ''}
                       </p>
                     </div>
                     <p className="text-sm font-bold text-red-600">{esUSD ? `USD $${Number(g.monto).toFixed(2)}` : fmt$(Number(g.monto))}</p>
+                    {usuario.rol === 'administrador' && (
+                      <button onClick={() => { setErrorMov(''); setEditMov({ tabla: 'gastos', id: g.id, monto: String(g.monto), metodo: g.metodo_pago ?? 'efectivo', categoria: g.categoria, notas: g.notas ?? '' }) }}
+                        aria-label="Corregir egreso" className="p-1.5 -mr-1.5 rounded text-zinc-300 hover:text-zinc-700 hover:bg-zinc-100"><Pencil className="w-3.5 h-3.5" /></button>
+                    )}
                   </div>
                 )
               })}
@@ -1470,6 +1553,50 @@ ${notas ? `<div class="notas"><b>Notas:</b> ${notas}</div>` : ''}
         })()}
       </div>
 
+      {/* ── Admin: corregir o borrar un movimiento manual ── */}
+      {editMov && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-end sm:items-center justify-center sm:p-4" onClick={() => setEditMov(null)}>
+          <div className="bg-white rounded-t-2xl sm:rounded-xl shadow-2xl w-full sm:max-w-sm p-5 space-y-3" onClick={e => e.stopPropagation()} style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)' }}>
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-zinc-800">Corregir {editMov.tabla === 'gastos' ? 'egreso' : 'ingreso'}</h2>
+              <button onClick={() => setEditMov(null)} className="text-zinc-400 hover:text-zinc-600" aria-label="Cerrar"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-zinc-500 mb-1">Categoría</label>
+                <select value={editMov.categoria} onChange={e => setEditMov({ ...editMov, categoria: e.target.value })} className="w-full border border-zinc-200 rounded px-2.5 py-2 text-sm">
+                  {(editMov.tabla === 'gastos' ? CATEGORIAS_EGRESO : CATEGORIAS_INGRESO).map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-500 mb-1">Método</label>
+                <select value={editMov.metodo} onChange={e => setEditMov({ ...editMov, metodo: e.target.value })} className="w-full border border-zinc-200 rounded px-2.5 py-2 text-sm">
+                  <option value="efectivo">Efectivo (pesos)</option>
+                  <option value="efectivo_usd">Efectivo (dólares)</option>
+                  <option value="debito">Tarjeta débito</option>
+                  <option value="credito">Tarjeta crédito</option>
+                  <option value="transferencia">Transferencia</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-zinc-500 mb-1">Descripción</label>
+              <input value={editMov.notas} onChange={e => setEditMov({ ...editMov, notas: e.target.value })} className="w-full border border-zinc-200 rounded px-2.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-zinc-500 mb-1">Monto {editMov.metodo === 'efectivo_usd' ? '(dólares)' : '(pesos)'}</label>
+              <input type="number" inputMode="decimal" value={editMov.monto} onChange={e => setEditMov({ ...editMov, monto: e.target.value })} className="w-full border border-zinc-200 rounded px-2.5 py-2 text-base font-semibold" />
+            </div>
+            {isClosed && <p className="text-xs text-amber-700 bg-amber-50 rounded px-3 py-2">La caja de hoy ya está cerrada: el corte guardado no se recalcula solo. Si cambia el efectivo, reabre la caja y vuelve a cerrarla.</p>}
+            {errorMov && <p className="text-xs text-red-600">{errorMov}</p>}
+            <div className="flex gap-2 pt-1">
+              <button onClick={() => movAccion('borrar')} disabled={guardandoMov} className="px-4 py-2.5 rounded-lg text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40">Borrar</button>
+              <button onClick={() => movAccion('editar')} disabled={guardandoMov || !(parseFloat(editMov.monto) > 0)} className="flex-1 py-2.5 rounded-lg bg-[#0B0E14] text-white text-sm font-bold disabled:opacity-40">{guardandoMov ? 'Guardando…' : 'Guardar cambios'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Desglose de un corte del historial ── */}
       {corteSel && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setCorteSel(null)}>
@@ -1556,6 +1683,13 @@ ${notas ? `<div class="notas"><b>Notas:</b> ${notas}</div>` : ''}
                   <p className="text-xs font-semibold text-zinc-400 mb-1">Notas</p>
                   <p className="text-zinc-600">{corteSel.notas}</p>
                 </div>
+              )}
+
+              {usuario.rol === 'administrador' && (
+                <button onClick={() => reimprimirCorte(corteSel)}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border border-zinc-200 text-sm font-semibold text-zinc-700 hover:bg-zinc-50">
+                  <Printer className="w-4 h-4" /> Reimprimir corte
+                </button>
               )}
               <p className="text-xs text-zinc-400 text-center">
                 {corteSel.cerrado ? 'Corte cerrado' : 'Corte abierto'}

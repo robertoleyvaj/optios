@@ -2,6 +2,10 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.16.0 (10 dic 2026)
+- Caja (solo administrador): lápiz en cada ingreso y egreso manual para corregir monto, método (pesos/dólares), categoría y descripción, o borrarlo. Solo toca movimientos de caja, nunca Finanzas.
+- Caja · Historial: botón "Reimprimir corte" dentro del desglose de cualquier corte anterior (sale marcado como REIMPRESIÓN).
+
 ## v2.15.0 (10 dic 2026)
 - Horarios con diseño nuevo: indicadores de la semana (cobertura, horas programadas, traslados, horas extra), aviso "Todo cuadra" / días por revisar, Semana 1 y 2, línea de tiempo más grande con la comida como pausa, y panel lateral con lo que no cuadra o la semana de la persona que toques. Ajustes en el engrane.
 - **Mi horario** (vista previa, solo administrador): cómo lo ve cada empleada en el celular — hoy paso a paso con traslados y comida, con quién coincide, "Ya lo leí" y su semana con total. Las empleadas lo verán cuando se publique la catorcena (siguiente fase).
