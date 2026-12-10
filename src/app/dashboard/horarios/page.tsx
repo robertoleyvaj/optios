@@ -1,8 +1,9 @@
 'use client'
-// Horarios · Fase 1: armar la catorcena por sucursal o por persona, con alertas en vivo.
-// Por ahora solo el administrador (ver ARMAN en /api/horarios).
+// Horarios · armar la catorcena (diseño v4): indicadores, semana 1/2, línea de tiempo grande,
+// panel lateral con lo que no cuadra o la semana de una persona. Por ahora solo el administrador.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Copy, Loader2, X, Coffee, Moon, AlertTriangle, Clock, Check, Plus, CalendarHeart, Plane } from 'lucide-react'
+import Link from 'next/link'
+import { ChevronLeft, ChevronRight, Copy, Loader2, X, Coffee, Moon, AlertTriangle, Clock, Check, Plus, CalendarHeart, Plane, Smartphone, Settings2 } from 'lucide-react'
 import RequireRol from '@/components/RequireRol'
 import {
   SUCURSALES, CORTO, COLOR, DIAS_CORTOS, MESES, hhmm, sumarDias, diaSemana, lunesDe, festivo, abre,
@@ -15,15 +16,18 @@ type Hoja = { modo: 'ver'; id: string } | { modo: 'add'; p: string | null; t: 't
 
 const V0 = 540, V1 = 1200   // 9:00 a 20:00 en la línea de tiempo
 const pc = (m: number) => ((m - V0) / (V1 - V0)) * 100
-const tint = (c: string, a: number) => `color-mix(in srgb, ${c} ${a}%, transparent)`
+const tint = (c: string, a: number) => `color-mix(in srgb, ${c} ${a}%, white)`
 const hTxt = (min: number) => `${Math.round(min / 60 * 100) / 100}`
 const hoyTJ = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Tijuana' })
 const fechaTit = (ini: string, fin: string) => {
   const [, m1, d1] = ini.split('-').map(Number), [y2, m2, d2] = fin.split('-').map(Number)
   return m1 === m2 ? `${d1} – ${d2} de ${MESES[m2 - 1]} ${y2}` : `${d1} de ${MESES[m1 - 1]} – ${d2} de ${MESES[m2 - 1]} ${y2}`
 }
-const card = 'bg-white rounded-2xl border border-zinc-100 shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
-const rayado = 'repeating-linear-gradient(135deg,transparent,transparent 6px,rgba(0,0,0,.06) 6px,rgba(0,0,0,.06) 7px)'
+const DIAS_LARGOS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
+const card = 'bg-white rounded-[22px] border border-[#EDEDEA]'
+const rayado = 'repeating-linear-gradient(135deg,transparent,transparent 7px,#EDEDEA 7px,#EDEDEA 8px)'
+const rayaComida = 'repeating-linear-gradient(135deg,#FFF8EA,#FFF8EA 6px,#FFF1D6 6px,#FFF1D6 7px)'
+const PUESTO: Record<string, string> = { vendedora: 'Vendedora', gerente: 'Gerente', apoyo: 'Apoyo' }
 
 async function post(body: Record<string, unknown>) {
   const r = await fetch('/api/horarios', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -34,14 +38,18 @@ export default function HorariosPage() {
   return <RequireRol roles={['administrador']}><Horarios /></RequireRol>
 }
 
+type Alerta = { tipo: 'rojo' | 'ambar' | 'info'; icono: React.ElementType; texto: React.ReactNode; extra?: React.ReactNode }
+
 function Horarios() {
   const [inicio, setInicio] = useState(() => lunesDe(hoyTJ()))
   const [d, setD] = useState<Datos | null>(null)
   const [cargando, setCargando] = useState(true)
+  const [sem, setSem] = useState(0)
   const [dia, setDia] = useState(inicio)
-  const [vista, setVista] = useState<'suc' | 'per'>('suc')
+  const [vista, setVista] = useState<'per' | 'suc'>('per')
   const [tab, setTab] = useState<'armar' | 'ajustes'>('armar')
   const [hoja, setHoja] = useState<Hoja | null>(null)
+  const [panel, setPanel] = useState<string | null>(null)   // id de persona, o null = lo que no cuadra
   const [aviso, setAviso] = useState('')
 
   const cargar = useCallback(async () => {
@@ -50,139 +58,157 @@ function Horarios() {
     setD(j); setCargando(false)
   }, [inicio])
   useEffect(() => { cargar() }, [cargar])
-  useEffect(() => { setDia(inicio) }, [inicio])
+  useEffect(() => { setSem(0); setDia(inicio) }, [inicio])
 
   const dias = useMemo(() => Array.from({ length: 14 }, (_, i) => sumarDias(inicio, i)), [inicio])
-  const nombre = (id: string) => d?.personal.find(p => p.id === id)?.nombre ?? ''
+  const semana = dias.slice(sem * 7, sem * 7 + 7)
+  const lunesSem = semana[0]
 
   const accion = async (body: Record<string, unknown>, msg?: string) => {
     try { await post(body); if (msg) setAviso(msg); await cargar(); return true }
     catch (e) { setAviso(e instanceof Error ? e.message : 'Error'); return false }
   }
 
+  // ── Revisión de un día (y de su semana) ──
+  const revisar = useCallback((f: string): Alerta[] => {
+    if (!d?.periodo) return []
+    const cfg = d.config, B = d.bloques, P = d.personal, delDia = B.filter(b => b.fecha === f)
+    const lun = lunesDe(f), r: Alerta[] = []
+    const fe = festivo(f, cfg)
+    if (fe) r.push({ tipo: 'info', icono: CalendarHeart, texto: fe.cerrado ? `${fe.nombre}: las sucursales cierran.` : `${fe.nombre} (festivo de ley): quien trabaje se le paga doble, además de su sueldo.` })
+    for (const s of SUCURSALES) for (const [a, b] of huecos(cfg, s, f, delDia, P)) {
+      const lb = libres(delDia, P, a, b, cfg.traslado, d.ausencias, f)
+      r.push({ tipo: 'rojo', icono: AlertTriangle, texto: <>{s} se queda sin nadie de <b className="font-semibold">{hhmm(a)} a {hhmm(b)}</b>.</>,
+        extra: lb.length ? <div className="flex flex-wrap gap-1.5 mt-2">{lb.map(p => (
+          <button key={p.id} onClick={() => setHoja({ modo: 'add', p: p.id, t: 'turno', s, a, b, motivo: '', err: '' })} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-zinc-200 text-[12px] hover:bg-zinc-50"><Plus className="w-3 h-3" />{p.nombre}</button>
+        ))}</div> : <p className="text-[12px] text-zinc-400 mt-1">Nadie está libre a esa hora.</p> })
+    }
+    for (const p of P) {
+      const mios = delDia.filter(b => b.personal_id === p.id), md = minutosDia(mios)
+      if (p.cuenta_jornada && md > cfg.maxDia * 60) r.push({ tipo: 'ambar', icono: Clock, texto: `${p.nombre} trabaja ${hTxt(md)} h: ${hTxt(md - cfg.maxDia * 60)} h de hora extra.` })
+      if (mios.some(b => b.tipo === 'turno') && !mios.some(b => b.tipo === 'comida') && md > 6 * 60) r.push({ tipo: 'ambar', icono: Coffee, texto: `${p.nombre} no tiene comida asignada.` })
+    }
+    for (const p of P.filter(p => p.cuenta_jornada)) {
+      const ms = minutosSemana(B, p.id, lun), max = jornadaMax(cfg, lun) * 60
+      if (ms > max) r.push({ tipo: 'ambar', icono: Clock, texto: `${p.nombre} lleva ${hTxt(ms)} h en la semana: ${hTxt(ms - max)} h arriba de las ${max / 60}.` })
+      const trabaja = Array.from({ length: 7 }, (_, i) => sumarDias(lun, i)).filter(x => B.some(b => b.personal_id === p.id && b.fecha === x && b.tipo === 'turno')).length
+      if (trabaja === 7) r.push({ tipo: 'rojo', icono: Moon, texto: `${p.nombre} no tiene día de descanso en la semana.` })
+    }
+    for (const x of delDia.filter(b => b.extra && b.extra_estado === 'pendiente')) r.push({ tipo: 'ambar', icono: Clock,
+      texto: `Hora extra de ${P.find(p => p.id === x.personal_id)?.nombre} (${x.sucursal} ${hhmm(x.inicio)}–${hhmm(x.fin)}) espera tu autorización.`,
+      extra: d.esAdmin ? <div className="flex gap-2 mt-2"><button onClick={() => accion({ accion: 'extra', id: x.id, ok: true }, 'Hora extra autorizada')} className="px-3 py-1 rounded-lg bg-zinc-900 text-white text-[12px] font-semibold">Autorizar</button><button onClick={() => accion({ accion: 'extra', id: x.id, ok: false }, 'Hora extra rechazada')} className="px-3 py-1 rounded-lg border border-zinc-200 text-[12px]">Rechazar</button></div> : null })
+    return r
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d])
+
   if (cargando && !d) return <div className="py-20 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-zinc-400" /></div>
   if (!d?.ok) return <p className="m-4 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-[13px] text-amber-800">{d?.sinTablas ? 'Falta correr horarios_1_tablas.sql en Supabase.' : d?.error}</p>
 
   const cfg = d.config, B = d.bloques, P = d.personal
   const delDia = (f: string) => B.filter(b => b.fecha === f)
-  const semIdx = dias.indexOf(dia) >= 7 ? 1 : 0
-  const lunesSem = sumarDias(inicio, semIdx * 7)
-  const fest = festivo(dia, cfg)
+  const problemas = (f: string) => revisar(f).filter(a => a.tipo !== 'info').length
+  const diasMal = d.periodo ? dias.filter(f => problemas(f) > 0).length : 0
+  const alertas = revisar(dia)
 
-  // ── Alertas del día y de la semana ──
-  type Alerta = { tipo: 'rojo' | 'ambar' | 'info'; icono: React.ElementType; texto: React.ReactNode; extra?: React.ReactNode }
-  const alertas: Alerta[] = []
-  if (d.periodo) {
-    if (fest) alertas.push({ tipo: 'info', icono: CalendarHeart, texto: fest.cerrado ? `${fest.nombre}: las sucursales cierran.` : `${fest.nombre} (festivo de ley): quien trabaje este día se le paga doble, además de su sueldo.` })
-    for (const s of SUCURSALES) for (const [a, b] of huecos(cfg, s, dia, delDia(dia), P)) {
-      const lb = libres(delDia(dia), P, a, b, cfg.traslado, d.ausencias, dia)
-      alertas.push({ tipo: 'rojo', icono: AlertTriangle, texto: <>{s} se queda sin nadie de <b className="font-semibold">{hhmm(a)} a {hhmm(b)}</b></>,
-        extra: lb.length ? <div className="mt-1"><span className="text-[12px] text-zinc-500">Libres a esa hora:</span><div className="flex flex-wrap gap-1.5 mt-1">{lb.map(p => (
-          <button key={p.id} onClick={() => setHoja({ modo: 'add', p: p.id, t: 'turno', s, a, b, motivo: '', err: '' })} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-zinc-200 text-[12px] hover:bg-zinc-50"><Plus className="w-3 h-3" />{p.nombre}</button>
-        ))}</div></div> : <p className="text-[12px] text-zinc-500">Nadie está libre a esa hora.</p> })
-    }
-    for (const p of P) {
-      const md = minutosDia(B.filter(b => b.personal_id === p.id && b.fecha === dia))
-      if (p.cuenta_jornada && md > cfg.maxDia * 60) alertas.push({ tipo: 'ambar', icono: Clock, texto: `${p.nombre} trabaja ${hTxt(md)} h este día: ${hTxt(md - cfg.maxDia * 60)} h de hora extra.` })
-      if (B.some(b => b.personal_id === p.id && b.fecha === dia && b.tipo === 'turno') && !B.some(b => b.personal_id === p.id && b.fecha === dia && b.tipo === 'comida') && md > 6 * 60)
-        alertas.push({ tipo: 'ambar', icono: Coffee, texto: `${p.nombre} no tiene comida asignada.` })
-    }
-    for (const p of P.filter(p => p.cuenta_jornada)) {
-      const ms = minutosSemana(B, p.id, lunesSem), max = jornadaMax(cfg, lunesSem) * 60
-      if (ms > max) alertas.push({ tipo: 'ambar', icono: Clock, texto: `${p.nombre} lleva ${hTxt(ms)} h en la semana ${semIdx + 1}: ${hTxt(ms - max)} h arriba de las ${max / 60}.` })
-      const trabaja = Array.from({ length: 7 }, (_, i) => sumarDias(lunesSem, i)).filter(f => B.some(b => b.personal_id === p.id && b.fecha === f && b.tipo === 'turno')).length
-      if (trabaja === 7) alertas.push({ tipo: 'rojo', icono: Moon, texto: `${p.nombre} no tiene día de descanso en la semana ${semIdx + 1}.` })
-    }
-    // Horas extra del día pendientes de autorizar
-    for (const x of B.filter(b => b.fecha === dia && b.extra && b.extra_estado === 'pendiente')) alertas.push({ tipo: 'ambar', icono: Clock,
-      texto: `Hora extra de ${nombre(x.personal_id)} (${x.sucursal} ${hhmm(x.inicio)}–${hhmm(x.fin)}) espera autorización.`,
-      extra: d.esAdmin ? <div className="flex gap-2 mt-1.5"><button onClick={() => accion({ accion: 'extra', id: x.id, ok: true }, 'Hora extra autorizada')} className="px-3 py-1 rounded-lg bg-zinc-900 text-white text-[12px] font-semibold">Autorizar</button><button onClick={() => accion({ accion: 'extra', id: x.id, ok: false }, 'Hora extra rechazada')} className="px-3 py-1 rounded-lg border border-zinc-200 text-[12px]">Rechazar</button></div> : null })
-  }
+  // ── Indicadores de la semana ──
+  const cuentan = P.filter(p => p.cuenta_jornada)
+  const maxSem = jornadaMax(cfg, lunesSem) * 60
+  const plan = cuentan.reduce((t, p) => t + minutosSemana(B, p.id, lunesSem), 0), cap = cuentan.length * maxSem
+  const descubierto = semana.reduce((t, f) => t + SUCURSALES.reduce((u, s) => u + huecos(cfg, s, f, delDia(f), P).reduce((v, [a, b]) => v + b - a, 0), 0), 0)
+  let traslados = 0
+  for (const p of P) for (const f of semana) { const t = B.filter(b => b.personal_id === p.id && b.fecha === f && b.tipo === 'turno').sort((a, b) => a.inicio - b.inicio); t.forEach((x, i) => { if (i && x.sucursal !== t[i - 1].sucursal) traslados++ }) }
+  const extraMin = cuentan.reduce((t, p) => {
+    const porDia = semana.reduce((u, f) => u + Math.max(0, minutosDia(B.filter(b => b.personal_id === p.id && b.fecha === f)) - cfg.maxDia * 60), 0)
+    return t + Math.max(porDia, minutosSemana(B, p.id, lunesSem) - maxSem)
+  }, 0)
+  const pendientes = B.filter(b => semana.includes(b.fecha) && b.extra && b.extra_estado === 'pendiente').length
 
-  const estadoDia = (f: string) => {
-    if (!d.periodo || !B.some(b => b.fecha === f)) return 'vacio'
-    return SUCURSALES.some(s => huecos(cfg, s, f, delDia(f), P).length) ? 'mal' : 'bien'
-  }
+  const abrirAdd = (p: string | null, s: string, a: number) => setHoja({ modo: 'add', p, t: 'turno', s, a, b: Math.min(a + 240, V1), motivo: '', err: '' })
 
   return (
-    <div className="max-w-6xl mx-auto pb-16">
+    <div className="max-w-[1240px] mx-auto pb-16">
       {/* Encabezado */}
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[12.5px] text-zinc-500">Horarios · {d.periodo ? (d.periodo.estado === 'borrador' ? 'borrador' : d.periodo.estado) : 'sin armar'}</p>
-          <div className="flex items-center gap-2">
-            <button onClick={() => setInicio(sumarDias(inicio, -14))} aria-label="Catorcena anterior" className="p-1.5 rounded-lg hover:bg-zinc-100"><ChevronLeft className="w-5 h-5" /></button>
-            <h1 className="text-[24px] font-bold tracking-tight">{fechaTit(inicio, d.fin)}</h1>
-            <button onClick={() => setInicio(sumarDias(inicio, 14))} aria-label="Catorcena siguiente" className="p-1.5 rounded-lg hover:bg-zinc-100"><ChevronRight className="w-5 h-5" /></button>
+          <h1 className="text-[30px] font-bold tracking-tight leading-tight">Horarios</h1>
+          <div className="flex items-center gap-1 text-[14px] text-zinc-500 mt-0.5">
+            <button onClick={() => setInicio(sumarDias(inicio, -14))} aria-label="Catorcena anterior" className="w-7 h-7 rounded-lg hover:bg-zinc-200/60 flex items-center justify-center"><ChevronLeft className="w-4 h-4" /></button>
+            <span>Catorcena {fechaTit(inicio, d.fin)}{d.periodo ? ` · ${d.periodo.estado === 'borrador' ? 'borrador' : d.periodo.estado}` : ''}</span>
+            <button onClick={() => setInicio(sumarDias(inicio, 14))} aria-label="Catorcena siguiente" className="w-7 h-7 rounded-lg hover:bg-zinc-200/60 flex items-center justify-center"><ChevronRight className="w-4 h-4" /></button>
+            <label className="relative ml-1 w-7 h-7 rounded-lg hover:bg-zinc-200/60 flex items-center justify-center cursor-pointer" title="Ir a una fecha">
+              <CalendarHeart className="w-4 h-4" /><input type="date" onChange={e => e.target.value && setInicio(lunesDe(e.target.value))} className="absolute inset-0 opacity-0 cursor-pointer" />
+            </label>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <input type="date" aria-label="Ir a fecha" onChange={e => e.target.value && setInicio(lunesDe(e.target.value))} className="px-2.5 py-1.5 rounded-lg border border-zinc-200 text-[13px] bg-white" />
-          <div className="inline-grid grid-cols-2 bg-zinc-100 rounded-xl p-[3px] text-[13px]">
-            {(['armar', 'ajustes'] as const).map(t => <button key={t} onClick={() => setTab(t)} className={`px-3.5 py-1.5 rounded-[9px] ${tab === t ? 'bg-white shadow-sm font-semibold' : 'text-zinc-500'}`}>{t === 'armar' ? 'Armar' : 'Ajustes'}</button>)}
-          </div>
+          {d.periodo && tab === 'armar' && <button onClick={() => setPanel(null)} className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-[13.5px] font-semibold ${diasMal ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'}`}>
+            {diasMal ? <><AlertTriangle className="w-4 h-4" />{diasMal} día{diasMal > 1 ? 's' : ''} con algo que revisar</> : <><Check className="w-4 h-4" />Todo cuadra</>}
+          </button>}
+          <Link href="/dashboard/mi-horario" title="Ver como la ve cada empleada" className="w-9 h-9 rounded-xl bg-white border border-[#EDEDEA] flex items-center justify-center text-zinc-500 hover:text-zinc-900"><Smartphone className="w-4 h-4" /></Link>
+          <button onClick={() => setTab(tab === 'armar' ? 'ajustes' : 'armar')} title="Ajustes" className={`w-9 h-9 rounded-xl border flex items-center justify-center ${tab === 'ajustes' ? 'bg-zinc-900 border-zinc-900 text-white' : 'bg-white border-[#EDEDEA] text-zinc-500 hover:text-zinc-900'}`}><Settings2 className="w-4 h-4" /></button>
         </div>
       </div>
 
-      {aviso && <div className="mb-3 flex items-center justify-between px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-[13px]">{aviso}<button onClick={() => setAviso('')} aria-label="Cerrar"><X className="w-4 h-4" /></button></div>}
+      {aviso && <div className="mt-4 flex items-center justify-between px-4 py-2.5 rounded-2xl bg-zinc-900 text-white text-[13px]">{aviso}<button onClick={() => setAviso('')} aria-label="Cerrar"><X className="w-4 h-4" /></button></div>}
 
-      {tab === 'ajustes' ? <Ajustes d={d} onCambio={cargar} setAviso={setAviso} /> : !d.periodo ? (
-        <div className={`${card} p-8 text-center`}>
-          <p className="text-[15px] font-semibold">Esta catorcena todavía no se arma</p>
-          <p className="text-[13px] text-zinc-500 mt-1">{fechaTit(inicio, d.fin)} · jornada de {jornadaMax(cfg, inicio)} h por semana</p>
-          <button onClick={() => accion({ accion: 'crear_periodo', inicio }, 'Catorcena creada')} className="mt-4 px-5 py-2.5 rounded-xl bg-zinc-900 text-white text-[14px] font-semibold">Empezar a armarla</button>
+      {tab === 'ajustes' ? <div className="mt-5"><Ajustes d={d} onCambio={cargar} setAviso={setAviso} /></div> : !d.periodo ? (
+        <div className={`${card} p-10 text-center mt-6`}>
+          <p className="text-[16px] font-semibold">Esta catorcena todavía no se arma</p>
+          <p className="text-[13.5px] text-zinc-500 mt-1">{fechaTit(inicio, d.fin)} · jornada de {jornadaMax(cfg, inicio)} h por semana</p>
+          <button onClick={() => accion({ accion: 'crear_periodo', inicio }, 'Catorcena creada')} className="mt-5 px-5 py-2.5 rounded-xl bg-zinc-900 text-white text-[14px] font-semibold">Empezar a armarla</button>
         </div>
       ) : (
         <>
-          {/* Tira de 14 días */}
-          <div className="grid gap-1 mb-4" style={{ gridTemplateColumns: 'repeat(7,minmax(0,1fr)) 10px repeat(7,minmax(0,1fr))' }}>
-            {dias.map((f, i) => {
-              const e = estadoDia(f), on = f === dia, fe = festivo(f, cfg)
-              return [i === 7 ? <span key="sep" /> : null,
-                <button key={f} onClick={() => setDia(f)} className={`rounded-xl py-1.5 text-center border transition ${on ? 'bg-zinc-900 border-zinc-900 text-white' : 'bg-white border-zinc-100 hover:border-zinc-300'}`}>
-                  <span className={`block text-[11px] ${on ? 'text-white/70' : 'text-zinc-400'}`}>{DIAS_CORTOS[i % 7]}</span>
-                  <span className="block text-[17px] font-semibold leading-tight">{Number(f.slice(8))}</span>
-                  <span className="flex justify-center gap-1 mt-0.5 h-[6px]">
-                    <span className="w-[5px] h-[5px] rounded-full" style={{ background: e === 'bien' ? '#1D9E75' : e === 'mal' ? '#E24B4A' : on ? 'rgba(255,255,255,.4)' : '#d4d4d8' }} />
-                    {fe && <span className="w-[5px] h-[5px] rounded-full bg-amber-400" title={fe.nombre} />}
-                  </span>
-                </button>]
+          {/* Indicadores */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 my-5">
+            <Kpi l="Cobertura" v={descubierto ? `−${hTxt(descubierto)} h` : '100 %'} color={descubierto ? '#D92D20' : '#0F6E56'} s={descubierto ? 'sin nadie en la semana' : 'las 3 sucursales, toda la semana'} />
+            <Kpi l="Horas programadas" v={`${hTxt(plan)} h`} s={`de ${hTxt(cap)} h disponibles`} barra={cap ? plan / cap : 0} />
+            <Kpi l="Traslados" v={String(traslados)} s={`en la semana · ${cfg.traslado} min cada uno`} />
+            <Kpi l="Horas extra" v={`${hTxt(extraMin)} h`} color={extraMin ? '#B26B00' : undefined} s={pendientes ? `${pendientes} por autorizar` : extraMin ? 'autorizadas' : `nadie pasa de ${cfg.maxDia} h al día ni ${maxSem / 60} a la semana`} />
+          </div>
+
+          {/* Semana y vista */}
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div className="inline-flex bg-[#EAEAE7] rounded-xl p-[3px]">
+              {[0, 1].map(w => <button key={w} onClick={() => { setSem(w); setDia(dias[w * 7]) }} className={`px-4 py-1.5 rounded-[9px] text-[13.5px] ${sem === w ? 'bg-white font-semibold shadow-sm' : 'text-zinc-500'}`}>Semana {w + 1} · {Number(dias[w * 7].slice(8))}–{Number(dias[w * 7 + 6].slice(8))} {MESES[Number(dias[w * 7 + 6].slice(5, 7)) - 1].slice(0, 3)}</button>)}
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => { const i = dias.indexOf(dia), o = dias[i < 7 ? i + 7 : i - 7]; if (confirm(`¿Copiar este día al ${DIAS_LARGOS[(i + 7) % 7]} ${Number(o.slice(8))}? Lo que haya ese día se reemplaza.`)) accion({ accion: 'copiar_dia', periodo_id: d.periodo!.id, de: dia, a: o }, 'Día copiado') }}
+                title="Copiar este día a la otra semana" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#EDEDEA] text-[12.5px] text-zinc-600"><Copy className="w-3.5 h-3.5" />Copiar día</button>
+              <div className="inline-flex bg-[#EAEAE7] rounded-xl p-[3px]">
+                {(['per', 'suc'] as const).map(v => <button key={v} onClick={() => setVista(v)} className={`px-4 py-1.5 rounded-[9px] text-[13.5px] ${vista === v ? 'bg-white font-semibold shadow-sm' : 'text-zinc-500'}`}>{v === 'per' ? 'Por persona' : 'Por sucursal'}</button>)}
+              </div>
+            </div>
+          </div>
+
+          {/* Días de la semana */}
+          <div className="grid grid-cols-7 gap-2 mb-4">
+            {semana.map((f, i) => {
+              const on = f === dia, mal = problemas(f) > 0, vacio = !B.some(b => b.fecha === f), fe = festivo(f, cfg)
+              return <button key={f} onClick={() => setDia(f)} className={`rounded-2xl py-2.5 text-center border transition ${on ? 'bg-zinc-900 border-zinc-900 text-white' : 'bg-white border-[#EDEDEA] hover:border-zinc-300'}`}>
+                <span className="block text-[12px] text-zinc-400">{DIAS_CORTOS[i]}</span>
+                <span className="block text-[22px] font-bold leading-tight">{Number(f.slice(8))}</span>
+                <span className="flex justify-center gap-1 mt-1 h-[6px]">
+                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: vacio ? '#D4D4D8' : mal ? '#D92D20' : '#1D9E75' }} />
+                  {fe && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" title={fe.nombre} />}
+                </span>
+              </button>
             })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <p className="text-[15px] font-semibold capitalize">{['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][diaSemana(dia) - 1]} {Number(dia.slice(8))}{fest && <span className="ml-2 text-[12px] font-normal text-amber-700">· {fest.nombre}</span>}</p>
-            <div className="flex items-center gap-2">
-              <div className="inline-grid grid-cols-2 bg-zinc-100 rounded-xl p-[3px] text-[12.5px]">
-                {(['suc', 'per'] as const).map(v => <button key={v} onClick={() => setVista(v)} className={`px-3 py-1 rounded-[9px] ${vista === v ? 'bg-white shadow-sm font-semibold' : 'text-zinc-500'}`}>{v === 'suc' ? 'Por sucursal' : 'Por persona'}</button>)}
-              </div>
-              <button onClick={() => { const i = dias.indexOf(dia), o = dias[i < 7 ? i + 7 : i - 7]; if (confirm(`¿Copiar este día al ${DIAS_CORTOS[(i + 7) % 7]} ${Number(o.slice(8))}? Lo que haya ese día se reemplaza.`)) accion({ accion: 'copiar_dia', periodo_id: d.periodo!.id, de: dia, a: o }, 'Día copiado').then(() => setDia(o)) }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-200 bg-white text-[12.5px]"><Copy className="w-3.5 h-3.5" />Copiar a la otra semana</button>
-            </div>
-          </div>
-
-          <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
-            <div className={`${card} p-4`}>
-              <Eje />
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_330px] gap-4 items-start">
+            <div className={`${card} px-5 py-4`}>
+              <div className="grid grid-cols-[170px_minmax(0,1fr)] text-[11.5px] text-zinc-400 mb-1.5"><span /><div className="flex justify-between">{[9, 11, 13, 15, 17, 19].map(h => <span key={h}>{h}:00</span>)}</div></div>
               {vista === 'suc'
-                ? SUCURSALES.map(s => <FilaSucursal key={s} s={s} dia={dia} cfg={cfg} bs={delDia(dia)} P={P} onVer={id => setHoja({ modo: 'ver', id })}
-                    onPista={a => setHoja({ modo: 'add', p: null, t: 'turno', s, a, b: Math.min(a + 240, V1), motivo: '', err: '' })} />)
-                : P.map(p => <FilaPersona key={p.id} p={p} dia={dia} cfg={cfg} B={B} lunes={lunesSem} aus={d.ausencias} onVer={id => setHoja({ modo: 'ver', id })}
-                    onPista={a => setHoja({ modo: 'add', p: p.id, t: 'turno', s: SUCURSALES[0], a, b: Math.min(a + 240, V1), motivo: '', err: '' })} />)}
+                ? SUCURSALES.map(s => <FilaSucursal key={s} s={s} dia={dia} cfg={cfg} bs={delDia(dia)} P={P} onVer={id => setHoja({ modo: 'ver', id })} onPista={a => abrirAdd(null, s, a)} />)
+                : P.map(p => <FilaPersona key={p.id} p={p} dia={dia} cfg={cfg} B={B} lunes={lunesSem} aus={d.ausencias} activo={panel === p.id}
+                    onQuien={() => setPanel(panel === p.id ? null : p.id)} onVer={id => setHoja({ modo: 'ver', id })} onPista={a => abrirAdd(p.id, SUCURSALES[0], a)} />)}
             </div>
 
-            <div className={`${card} p-4`}>
-              <p className="text-[14px] font-semibold mb-1">{alertas.some(a => a.tipo !== 'info') ? 'Qué no cuadra' : 'Revisión'}</p>
-              {alertas.filter(a => a.tipo !== 'info').length === 0 && <div className="flex items-center gap-2.5 py-2 text-[13px]"><span className="w-7 h-7 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center"><Check className="w-4 h-4" /></span>Este día cuadra: las tres sucursales están cubiertas.</div>}
-              <div className="divide-y divide-zinc-100">
-                {alertas.map((a, i) => (
-                  <div key={i} className="flex gap-2.5 py-2.5 text-[13px] leading-snug">
-                    <span className={`flex-none w-7 h-7 rounded-full flex items-center justify-center ${a.tipo === 'rojo' ? 'bg-red-50 text-red-600' : a.tipo === 'ambar' ? 'bg-amber-50 text-amber-700' : 'bg-sky-50 text-sky-700'}`}><a.icono className="w-4 h-4" /></span>
-                    <div className="flex-1 pt-1">{a.texto}{a.extra}</div>
-                  </div>
-                ))}
-              </div>
-              <ResumenHoras P={P} B={B} cfg={cfg} inicio={inicio} />
+            <div className={`${card} p-5`}>
+              {panel && P.find(p => p.id === panel)
+                ? <PanelPersona p={P.find(p => p.id === panel)!} B={B} cfg={cfg} semana={semana} dia={dia} setDia={setDia} cerrar={() => setPanel(null)} />
+                : <PanelAlertas alertas={alertas} dia={dia} />}
             </div>
           </div>
         </>
@@ -194,34 +220,110 @@ function Horarios() {
   )
 }
 
-function Eje() {
+function Kpi({ l, v, s, color, barra }: { l: string; v: string; s: string; color?: string; barra?: number }) {
   return (
-    <div className="grid grid-cols-[124px_minmax(0,1fr)_44px] gap-2 text-[11px] text-zinc-400 mb-1">
-      <span /><div className="flex justify-between">{[9, 11, 13, 15, 17, 19].map(h => <span key={h}>{h}:00</span>)}</div><span />
+    <div className={`${card} px-5 py-4`}>
+      <p className="text-[12.5px] text-zinc-500">{l}</p>
+      <p className="text-[26px] font-bold tracking-tight leading-tight mt-0.5" style={color ? { color } : undefined}>{v}</p>
+      <p className="text-[12px] text-zinc-400 mt-0.5">{s}</p>
+      {barra !== undefined && <div className="h-[5px] rounded-full bg-[#F0F0EE] mt-2.5 overflow-hidden"><div className="h-full rounded-full bg-zinc-900" style={{ width: `${Math.min(100, barra * 100)}%` }} /></div>}
     </div>
   )
 }
-const pista = 'relative rounded-xl cursor-copy bg-zinc-50'
-const rejilla = { backgroundImage: 'repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/11 - 1px),rgba(0,0,0,.06) calc(100%/11 - 1px),rgba(0,0,0,.06) calc(100%/11))' }
+
+function PanelAlertas({ alertas, dia }: { alertas: Alerta[]; dia: string }) {
+  const reales = alertas.filter(a => a.tipo !== 'info')
+  const tit = `${DIAS_LARGOS[diaSemana(dia) - 1]} ${Number(dia.slice(8))}`
+  if (!reales.length) return (
+    <div className="text-center py-6">
+      <div className="w-[52px] h-[52px] rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto mb-3"><Check className="w-5 h-5" /></div>
+      <p className="text-[16px] font-semibold">Este día cuadra</p>
+      <p className="text-[13.5px] text-zinc-500 mt-1">Las tres sucursales están cubiertas y nadie se pasa de horas.</p>
+      {alertas.map((a, i) => <p key={i} className="text-[12.5px] text-amber-700 mt-3">{a.texto}</p>)}
+      <p className="text-[12.5px] text-zinc-400 mt-5">Toca a una persona para ver su semana.</p>
+    </div>
+  )
+  return (
+    <>
+      <p className="text-[16px] font-semibold">Qué no cuadra</p>
+      <p className="text-[12.5px] text-zinc-400 capitalize">{tit}</p>
+      <div className="mt-1 divide-y divide-[#F3F3F1]">
+        {alertas.map((a, i) => (
+          <div key={i} className="flex gap-2.5 py-3 text-[13.5px] leading-snug">
+            <span className={`flex-none w-7 h-7 rounded-full flex items-center justify-center ${a.tipo === 'rojo' ? 'bg-red-50 text-red-600' : a.tipo === 'ambar' ? 'bg-amber-50 text-amber-700' : 'bg-sky-50 text-sky-700'}`}><a.icono className="w-[15px] h-[15px]" /></span>
+            <div className="flex-1 pt-1">{a.texto}{a.extra}</div>
+          </div>
+        ))}
+      </div>
+      <p className="text-[12.5px] text-zinc-400 mt-3">Toca a una persona para ver su semana.</p>
+    </>
+  )
+}
+
+function PanelPersona({ p, B, cfg, semana, dia, setDia, cerrar }: { p: Personal; B: Bloque[]; cfg: Config; semana: string[]; dia: string; setDia: (f: string) => void; cerrar: () => void }) {
+  const ms = minutosSemana(B, p.id, semana[0]), max = jornadaMax(cfg, semana[0]) * 60
+  return (
+    <>
+      <div className="flex justify-between items-start">
+        <div className="flex items-center gap-3">
+          <span className="w-[46px] h-[46px] rounded-full bg-[#F0F0EE] text-zinc-600 text-[15px] font-bold flex items-center justify-center">{p.iniciales}</span>
+          <div><p className="text-[16px] font-semibold">{p.nombre}</p><p className="text-[12.5px] text-zinc-400">{PUESTO[p.puesto] ?? p.puesto}</p></div>
+        </div>
+        <button onClick={cerrar} aria-label="Cerrar" className="w-8 h-8 rounded-lg text-zinc-400 hover:bg-zinc-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+      </div>
+      <div className="flex justify-between items-baseline mt-4">
+        <span className="text-[13px] text-zinc-500">Esta semana</span>
+        <span className={`text-[22px] font-bold ${p.cuenta_jornada && ms > max ? 'text-red-600' : ''}`}>{hTxt(ms)} h{p.cuenta_jornada && <span className="text-[13px] text-zinc-400 font-medium"> / {max / 60} h</span>}</span>
+      </div>
+      {p.cuenta_jornada && <div className="h-[5px] rounded-full bg-[#F0F0EE] mt-2 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.min(100, ms / max * 100)}%`, background: ms > max ? '#D92D20' : '#1D9E75' }} /></div>}
+      <div className="mt-3 divide-y divide-[#F3F3F1]">
+        {semana.map((f, i) => {
+          const mios = B.filter(b => b.personal_id === p.id && b.fecha === f)
+          const t = mios.filter(b => b.tipo === 'turno').sort((a, b) => a.inicio - b.inicio)
+          const libre = mios.find(b => b.tipo === 'descanso' || b.tipo === 'ausencia')
+          const sucs = [...new Set(t.map(x => x.sucursal!))], md = minutosDia(mios)
+          return (
+            <button key={f} onClick={() => setDia(f)} className={`w-full grid grid-cols-[48px_1fr_auto] gap-2 items-center py-2.5 text-left text-[13.5px] rounded-lg ${f === dia ? 'bg-zinc-50' : ''}`}>
+              <span className="text-[12.5px] text-zinc-400 pl-1">{DIAS_CORTOS[i]} {Number(f.slice(8))}</span>
+              <span className="min-w-0">
+                {libre ? <span className="text-zinc-400">{libre.tipo === 'descanso' ? 'Descanso' : libre.motivo || 'Ausencia'}</span>
+                  : !t.length ? <span className="text-zinc-300">—</span>
+                  : <><span className="flex flex-wrap items-center gap-x-1.5">{sucs.map((s, k) => <span key={s} className="inline-flex items-center gap-1.5 whitespace-nowrap">{k > 0 && <span className="text-zinc-300">→</span>}<span className="w-2 h-2 rounded-full" style={{ background: COLOR[s] }} />{sucs.length > 1 ? CORTO[s] : s}</span>)}</span>
+                    <span className="block text-[12px] text-zinc-400">{hhmm(t[0].inicio)} – {hhmm(t[t.length - 1].fin)}</span></>}
+              </span>
+              <span className={`text-[13px] font-semibold pr-1 ${p.cuenta_jornada && md > cfg.maxDia * 60 ? 'text-amber-700' : ''}`}>{md ? `${hTxt(md)} h` : ''}</span>
+            </button>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
+const pista = 'relative rounded-[14px] cursor-copy bg-[#FAFAF9]'
+const rejilla = { backgroundImage: 'repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/11 - 1px),#F0F0EE calc(100%/11 - 1px),#F0F0EE calc(100%/11))' }
 const clicHora = (e: React.MouseEvent<HTMLDivElement>) => {
   const r = e.currentTarget.getBoundingClientRect()
   const x = V0 + Math.round(((e.clientX - r.left) / r.width) * (V1 - V0) / 30) * 30
   return Math.min(Math.max(x, V0), V1 - 60)
 }
 
-function BloqueTurno({ b, top, children, onVer }: { b: Bloque; top: number; children: React.ReactNode; onVer: (id: string) => void }) {
-  const c = COLOR[b.sucursal!] ?? '#888'
+function BloqueTurno({ b, top, titulo, onVer }: { b: Bloque; top: number; titulo: string; onVer: (id: string) => void }) {
+  const c = COLOR[b.sucursal!] ?? '#888', ancho = b.fin - b.inicio
   return (
-    <button onClick={e => { e.stopPropagation(); onVer(b.id) }} title={`${b.sucursal} ${hhmm(b.inicio)}–${hhmm(b.fin)}`}
-      className="absolute h-7 rounded-lg px-2 flex items-center gap-1.5 text-[11.5px] text-zinc-800 overflow-hidden whitespace-nowrap hover:brightness-95"
-      style={{ top, left: `${pc(b.inicio)}%`, width: `calc(${pc(b.fin) - pc(b.inicio)}% - 2px)`, background: tint(c, 18), boxShadow: `inset 3px 0 0 ${c}` }}>
-      {children}{b.extra && <Clock className={`w-3 h-3 flex-none ${b.extra_estado === 'pendiente' ? 'text-amber-600' : 'text-zinc-500'}`} />}
+    <button onClick={e => { e.stopPropagation(); onVer(b.id) }} title={`${titulo} · ${b.sucursal} ${hhmm(b.inicio)}–${hhmm(b.fin)}`}
+      className="absolute h-11 rounded-xl pl-3 pr-2 text-left overflow-hidden whitespace-nowrap hover:brightness-[.97] transition"
+      style={{ top, left: `${pc(b.inicio)}%`, width: `calc(${pc(b.fin) - pc(b.inicio)}% - 3px)`, background: tint(c, 15), boxShadow: `inset 4px 0 0 ${c}` }}>
+      {ancho >= 90
+        ? <><span className="block text-[12.5px] font-semibold leading-tight mt-[5px]">{titulo}{b.extra && <Clock className={`inline w-3 h-3 ml-1 -mt-0.5 ${b.extra_estado === 'pendiente' ? 'text-amber-600' : 'text-zinc-400'}`} />}</span><span className="block text-[11.5px] text-zinc-500">{hhmm(b.inicio)} – {hhmm(b.fin)}</span></>
+        : <span className="block text-[12px] font-semibold leading-[44px]">{CORTO[titulo] ?? titulo.split(' ')[0]}</span>}
     </button>
   )
 }
 function Comida({ b, top, onVer }: { b: Bloque; top: number; onVer: (id: string) => void }) {
-  return <button onClick={e => { e.stopPropagation(); onVer(b.id) }} title={`Comida ${hhmm(b.inicio)}–${hhmm(b.fin)}`} className="absolute h-5 rounded-full bg-white border border-dashed border-amber-400 text-amber-700 flex items-center justify-center"
-    style={{ top, left: `${pc(b.inicio)}%`, width: `${pc(b.fin) - pc(b.inicio)}%` }}><Coffee className="w-3 h-3" /></button>
+  return <button onClick={e => { e.stopPropagation(); onVer(b.id) }} title={`Comida ${hhmm(b.inicio)}–${hhmm(b.fin)}`}
+    className="absolute h-11 rounded-[10px] border border-dashed border-[#E9C27A] text-[#8A5A0B] flex flex-col items-center justify-center text-[11px] overflow-hidden"
+    style={{ top, left: `${pc(b.inicio)}%`, width: `calc(${pc(b.fin) - pc(b.inicio)}% - 3px)`, background: rayaComida }}><Coffee className="w-3.5 h-3.5" />{b.fin - b.inicio >= 60 && <span>Comida</span>}</button>
 }
 
 function FilaSucursal({ s, dia, cfg, bs, P, onVer, onPista }: { s: string; dia: string; cfg: Config; bs: Bloque[]; P: Personal[]; onVer: (id: string) => void; onPista: (a: number) => void }) {
@@ -229,77 +331,63 @@ function FilaSucursal({ s, dia, cfg, bs, P, onVer, onPista }: { s: string; dia: 
   const ts = bs.filter(b => b.tipo === 'turno' && b.sucursal === s).sort((a, b) => a.inicio - b.inicio)
   const carril: Record<string, number> = {}; const fines: number[] = []
   for (const b of ts) { let l = fines.findIndex(f => f <= b.inicio); if (l < 0) { l = fines.length; fines.push(0) } fines[l] = b.fin; carril[b.id] = l }
-  const alto = Math.max(1, fines.length) * 32 + 6
+  const alto = Math.max(1, fines.length) * 50 + 12
   const hu = h ? huecos(cfg, s, dia, bs, P) : []
   const falta = hu.reduce((t, [a, b]) => t + b - a, 0)
-  const ini = (id: string) => P.find(p => p.id === id)
   return (
-    <div className="grid grid-cols-[124px_minmax(0,1fr)_44px] gap-2 items-start my-2">
-      <div className="flex items-center gap-2.5 pt-1.5 min-w-0">
-        <span className="w-2.5 h-2.5 rounded-full flex-none ml-1" style={{ background: COLOR[s] }} />
-        <span className="min-w-0"><span className="block text-[13px] truncate">{s}</span><span className="block text-[11px] text-zinc-400">{h ? `${hhmm(h[0])}–${hhmm(h[1])}` : 'Cerrada'}</span></span>
+    <div className="grid grid-cols-[170px_minmax(0,1fr)] items-start py-2 border-t border-[#F3F3F1] first-of-type:border-0">
+      <div className="flex items-center gap-3 pt-2 min-w-0">
+        <span className="w-[38px] h-[38px] flex-none rounded-full flex items-center justify-center text-[12px] font-bold" style={{ background: tint(COLOR[s], 18), color: COLOR[s] }}>{CORTO[s]}</span>
+        <span className="min-w-0"><span className="block text-[14.5px] font-semibold truncate">{s}</span>
+          <span className="block text-[12px] text-zinc-400">{h ? `${hhmm(h[0])} – ${hhmm(h[1])}` : 'Cerrada'}{falta ? <span className="text-red-600"> · faltan {hTxt(falta)} h</span> : ''}</span></span>
       </div>
       <div className={pista} style={{ ...rejilla, height: alto }} onClick={e => h && onPista(clicHora(e))}>
         {h ? <>
-          <div className="absolute inset-y-0 left-0 rounded-l-xl" style={{ width: `${pc(h[0])}%`, background: rayado }} />
-          {h[1] < V1 && <div className="absolute inset-y-0 right-0 rounded-r-xl" style={{ left: `${pc(h[1])}%`, background: rayado }} />}
-          {hu.map(([a, b]) => <div key={a} className="absolute inset-y-0 border-x-[1.5px] border-red-500" style={{ left: `${pc(a)}%`, width: `${pc(b) - pc(a)}%`, background: tint('#E24B4A', 18) }} />)}
+          <div className="absolute inset-y-0 left-0 rounded-l-[14px]" style={{ width: `${pc(h[0])}%`, background: rayado }} />
+          {h[1] < V1 && <div className="absolute inset-y-0 right-0 rounded-r-[14px]" style={{ left: `${pc(h[1])}%`, background: rayado }} />}
+          {hu.map(([a, b]) => <div key={a} className="absolute inset-y-0 border-x-2 border-red-500 bg-red-50" style={{ left: `${pc(a)}%`, width: `${pc(b) - pc(a)}%` }} />)}
           {ts.map(b => {
-            const p = ini(b.personal_id), top = 3 + carril[b.id] * 32
+            const top = 6 + carril[b.id] * 50
             return <div key={b.id}>
-              <BloqueTurno b={b} top={top} onVer={onVer}><span className="w-[18px] h-[18px] flex-none rounded-full bg-white text-[9.5px] font-semibold text-zinc-500 flex items-center justify-center">{p?.iniciales}</span>{b.fin - b.inicio >= 75 ? p?.nombre : ''}</BloqueTurno>
-              {bs.filter(c => c.tipo === 'comida' && c.personal_id === b.personal_id && c.inicio >= b.inicio && c.fin <= b.fin).map(c => <Comida key={c.id} b={c} top={top + 4} onVer={onVer} />)}
+              <BloqueTurno b={b} top={top} titulo={P.find(p => p.id === b.personal_id)?.nombre ?? ''} onVer={onVer} />
+              {bs.filter(c => c.tipo === 'comida' && c.personal_id === b.personal_id && c.inicio >= b.inicio && c.fin <= b.fin).map(c => <Comida key={c.id} b={c} top={top} onVer={onVer} />)}
             </div>
           })}
-        </> : <div className="absolute inset-0 rounded-xl" style={{ background: rayado }} />}
+        </> : <div className="absolute inset-0 rounded-[14px]" style={{ background: rayado }} />}
       </div>
-      <span className={`text-[12px] text-right pt-2 ${falta ? 'text-red-600 font-semibold' : 'text-emerald-600'}`}>{!h ? '' : falta ? `−${hTxt(falta)} h` : <Check className="w-4 h-4 inline" />}</span>
     </div>
   )
 }
 
-function FilaPersona({ p, dia, cfg, B, lunes, aus, onVer, onPista }: { p: Personal; dia: string; cfg: Config; B: Bloque[]; lunes: string; aus: Ausencia[]; onVer: (id: string) => void; onPista: (a: number) => void }) {
+function FilaPersona({ p, dia, cfg, B, lunes, aus, activo, onQuien, onVer, onPista }: { p: Personal; dia: string; cfg: Config; B: Bloque[]; lunes: string; aus: Ausencia[]; activo: boolean; onQuien: () => void; onVer: (id: string) => void; onPista: (a: number) => void }) {
   const mios = B.filter(b => b.personal_id === p.id && b.fecha === dia)
   const t = mios.filter(b => b.tipo === 'turno').sort((a, b) => a.inicio - b.inicio)
   const libre = mios.find(b => b.tipo === 'descanso' || b.tipo === 'ausencia')
   const vac = aus.find(a => a.personal_id === p.id && a.inicio <= dia && a.fin >= dia)
-  const ms = minutosSemana(B, p.id, lunes), max = jornadaMax(cfg, lunes) * 60, md = minutosDia(mios)
+  const ms = minutosSemana(B, p.id, lunes), max = jornadaMax(cfg, lunes) * 60
   return (
-    <div className="grid grid-cols-[124px_minmax(0,1fr)_44px] gap-2 items-center my-1.5">
-      <div className="flex items-center gap-2 min-w-0">
-        <span className="w-7 h-7 flex-none rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-500 flex items-center justify-center">{p.iniciales}</span>
-        <span className="min-w-0"><span className="block text-[13px] truncate">{p.nombre}</span>
-          <span className={`block text-[11px] ${p.cuenta_jornada && ms > max ? 'text-red-600' : 'text-zinc-400'}`}>{hTxt(ms)}{p.cuenta_jornada ? ` / ${max / 60}` : ''} h semana</span></span>
-      </div>
-      <div className={pista} style={{ ...rejilla, height: 34 }} onClick={e => !libre && !vac && onPista(clicHora(e))}>
-        {vac ? <div className="absolute inset-[3px] rounded-lg flex items-center justify-center gap-1.5 text-[12px] text-sky-700 bg-sky-50"><Plane className="w-3.5 h-3.5" />Vacaciones</div>
-          : libre ? <button onClick={e => { e.stopPropagation(); onVer(libre.id) }} className="absolute inset-[3px] rounded-lg flex items-center justify-center gap-1.5 text-[12px] text-zinc-500" style={{ background: rayado }}>
-            {libre.tipo === 'descanso' ? <><Moon className="w-3.5 h-3.5" />Descanso</> : <><Plane className="w-3.5 h-3.5" />{libre.motivo || 'Ausencia'}</>}</button>
+    <div className="grid grid-cols-[170px_minmax(0,1fr)] items-center py-2 border-t border-[#F3F3F1] first-of-type:border-0">
+      <button onClick={onQuien} className={`flex items-center gap-3 min-w-0 text-left rounded-xl pr-2 group ${activo ? '' : ''}`}>
+        <span className={`w-[38px] h-[38px] flex-none rounded-full text-[13px] font-bold flex items-center justify-center ${activo ? 'bg-zinc-900 text-white' : 'bg-[#F0F0EE] text-zinc-600'}`}>{p.iniciales}</span>
+        <span className="min-w-0">
+          <span className="block text-[14.5px] font-semibold truncate group-hover:underline">{p.nombre}</span>
+          <span className={`block text-[12px] ${p.cuenta_jornada && ms > max ? 'text-red-600' : 'text-zinc-400'}`}>{hTxt(ms)} h{p.cuenta_jornada ? ` de ${max / 60}` : ''}</span>
+          {p.cuenta_jornada && <span className="block w-16 h-[3px] rounded-full bg-[#EDEDEA] mt-1.5 overflow-hidden"><span className="block h-full rounded-full" style={{ width: `${Math.min(100, ms / max * 100)}%`, background: ms > max ? '#D92D20' : '#1D9E75' }} /></span>}
+        </span>
+      </button>
+      <div className={pista} style={{ ...rejilla, height: 56 }} onClick={e => !libre && !vac && onPista(clicHora(e))}>
+        {vac ? <div className="absolute inset-1.5 rounded-xl flex items-center justify-center gap-1.5 text-[13px] text-sky-700 bg-sky-50"><Plane className="w-4 h-4" />Vacaciones</div>
+          : libre ? <button onClick={e => { e.stopPropagation(); onVer(libre.id) }} className="absolute inset-1.5 rounded-xl flex items-center justify-center gap-1.5 text-[13px] text-zinc-400" style={{ background: rayado }}>
+            {libre.tipo === 'descanso' ? <><Moon className="w-4 h-4" />Descanso</> : <><Plane className="w-4 h-4" />{libre.motivo || 'Ausencia'}</>}</button>
           : <>
+            {!t.length && <span className="absolute inset-0 flex items-center justify-center text-[12.5px] text-zinc-300 pointer-events-none">Toca para agregar</span>}
             {t.map((b, i) => <div key={b.id}>
-              {i > 0 && t[i - 1].sucursal !== b.sucursal && b.inicio > t[i - 1].fin && <div className="absolute top-1/2 border-t-[1.5px] border-dashed border-zinc-400" style={{ left: `${pc(t[i - 1].fin)}%`, width: `${pc(b.inicio) - pc(t[i - 1].fin)}%` }} />}
-              <BloqueTurno b={b} top={3} onVer={onVer}>{b.fin - b.inicio >= 60 ? b.sucursal : CORTO[b.sucursal!]}</BloqueTurno>
+              {i > 0 && t[i - 1].sucursal !== b.sucursal && b.inicio > t[i - 1].fin && <div className="absolute top-1/2 border-t-[1.5px] border-dashed border-zinc-300" style={{ left: `${pc(t[i - 1].fin)}%`, width: `${pc(b.inicio) - pc(t[i - 1].fin)}%` }} />}
+              <BloqueTurno b={b} top={6} titulo={b.sucursal!} onVer={onVer} />
             </div>)}
-            {mios.filter(b => b.tipo === 'comida').map(c => <Comida key={c.id} b={c} top={7} onVer={onVer} />)}
+            {mios.filter(b => b.tipo === 'comida').map(c => <Comida key={c.id} b={c} top={6} onVer={onVer} />)}
           </>}
       </div>
-      <span className={`text-[12px] text-right ${p.cuenta_jornada && md > cfg.maxDia * 60 ? 'text-amber-700 font-semibold' : 'text-zinc-500'}`}>{md ? `${hTxt(md)} h` : ''}</span>
-    </div>
-  )
-}
-
-function ResumenHoras({ P, B, cfg, inicio }: { P: Personal[]; B: Bloque[]; cfg: Config; inicio: string }) {
-  return (
-    <div className="mt-3 pt-3 border-t border-zinc-100">
-      <p className="text-[12.5px] font-semibold mb-1.5">Horas de la catorcena</p>
-      <table className="w-full text-[12.5px] tabular-nums">
-        <thead><tr className="text-zinc-400 text-[11px]"><th className="text-left font-normal" /><th className="text-right font-normal">Sem 1</th><th className="text-right font-normal">Sem 2</th></tr></thead>
-        <tbody>{P.map(p => {
-          const s = [0, 1].map(w => minutosSemana(B, p.id, sumarDias(inicio, w * 7))), max = jornadaMax(cfg, inicio) * 60
-          return <tr key={p.id} className="border-t border-zinc-50"><td className="py-1">{p.nombre}</td>
-            {s.map((m, i) => <td key={i} className={`text-right ${p.cuenta_jornada && m > max ? 'text-red-600 font-semibold' : ''}`}>{hTxt(m)}{p.cuenta_jornada ? <span className="text-zinc-300">/{max / 60}</span> : ''}</td>)}</tr>
-        })}</tbody>
-      </table>
     </div>
   )
 }

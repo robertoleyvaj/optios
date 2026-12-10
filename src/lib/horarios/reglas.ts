@@ -44,8 +44,11 @@ export const CONFIG_BASE: Config = {
 // Jornada semanal que aplica en esa fecha (el último año configurado que ya empezó)
 export function jornadaMax(cfg: Config, fecha: string): number {
   const y = Number(fecha.slice(0, 4))
-  const anios = Object.keys(cfg.jornada).map(Number).filter(a => a <= y).sort((a, b) => b - a)
-  return anios.length ? cfg.jornada[String(anios[0])] : 48
+  const todos = Object.keys(cfg.jornada).map(Number).sort((a, b) => a - b)
+  if (!todos.length) return 48
+  const anios = todos.filter(a => a <= y)
+  // Antes del primer año configurado (ej. diciembre 2026) se usa ya la jornada del primero: 46 h
+  return cfg.jornada[String(anios.length ? anios[anios.length - 1] : todos[0])]
 }
 
 // ── Festivos de ley (LFT art. 74) y cierres ───────────────────────
