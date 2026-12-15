@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
     const dias = Array.from({ length: 7 }, (_, i) => sumar(lunes, i))
     const domingo = dias[6]
 
-    const { data: us } = await sb.from('usuarios').select('id, nombre, apodo, rol, sucursal, activo, horario_entrada, horario_salida, dia_descanso, sueldo_diario')
+    const { data: us } = await sb.from('usuarios').select('id, nombre, apodo, rol, sucursal, activo, horario_entrada, horario_salida, dia_descanso, sueldo_diario, fecha_ingreso, created_at')
       .eq('activo', true).not('rol', 'in', '(administrador,web)').order('nombre')
     const empleados = us ?? []
     const ids = empleados.map(e => e.id)
@@ -54,6 +54,8 @@ export async function GET(req: NextRequest) {
     const filas = empleados.map(e => {
       const pid = perPorUsuario.get(e.id)
       const descansoFicha = e.dia_descanso ? DIAS.indexOf(sinAcento(e.dia_descanso)) : -1
+      // Antes de su ingreso no cuenta nada (ni faltas)
+      const ingreso = String(e.fecha_ingreso || (e.created_at ? new Date(e.created_at).toLocaleDateString('en-CA', { timeZone: 'America/Tijuana' }) : '') || '0000-00-00').slice(0, 10)
       let totalMin = 0, extraDia = 0, retardos = 0, faltas = 0
       const dd = dias.map(f => {
         const a = asis.find(x => x.usuario_id === e.id && x.fecha === f)
@@ -75,17 +77,20 @@ export async function GET(req: NextRequest) {
         const comida = cs != null && cr != null ? Math.max(0, cr - cs) : 0
         const trabajado = ent != null && sal != null ? Math.max(0, sal - ent - comida) : 0
         totalMin += trabajado
-        extraDia += Math.max(0, trabajado - JORNADA_DIARIA_MIN)
+        // Tolerancia: 10 min de más al día no son hora extra
+        const deMas = trabajado - JORNADA_DIARIA_MIN
+        if (deMas > TOLERANCIA_MIN) extraDia += deMas
         const avisos: string[] = []
         let estado: string
-        if (ent != null) {
+        if (f < ingreso && ent == null) estado = 'antes_ingreso'
+        else if (ent != null) {
           estado = 'trabajado'
           if (esp && ent > esp.ini + TOLERANCIA_MIN) { avisos.push(`Retardo ${ent - esp.ini} min`); retardos++ }
           if (esp && sal != null && sal < esp.fin - TOLERANCIA_MIN) avisos.push(`Salió ${esp.fin - sal} min antes`)
           if (comida > COMIDA_LARGA_MIN) avisos.push(`Comida de ${comida} min`)
           if (cs != null && cr == null) avisos.push('No marcó regreso de comida')
           if (sal == null && f < hoy) avisos.push('Sin salida')
-          if (trabajado > JORNADA_DIARIA_MIN) avisos.push(`${Math.round((trabajado - JORNADA_DIARIA_MIN) / 6) / 10} h de más`)
+          if (deMas > TOLERANCIA_MIN) avisos.push(deMas < 60 ? `${deMas} min de más` : `${Math.round(deMas / 6) / 10} h de más`)
           if (descanso) avisos.push('Trabajó en su descanso')
           if (fe && !fe.cerrado) avisos.push(`Trabajó en festivo (${fe.nombre})`)
         } else if (a?.incidencia) estado = 'incidencia'
@@ -99,7 +104,8 @@ export async function GET(req: NextRequest) {
           entrada: a?.entrada ?? null, comida_salida: a?.comida_salida ?? null, comida_regreso: a?.comida_regreso ?? null, salida: a?.salida ?? null,
           esperado: esp, trabajado, avisos, correcciones: corr.filter(c => c.usuario_id === e.id && c.fecha === f) }
       })
-      const extra = Math.max(extraDia, totalMin - jornadaSem)
+      const excSem = totalMin - jornadaSem
+      const extra = Math.max(extraDia, excSem > TOLERANCIA_MIN ? excSem : 0)
       return {
         id: e.id, nombre: e.nombre, apodo: e.apodo, rol: e.rol, sucursal: e.sucursal, sueldo_diario: Number(e.sueldo_diario) || 0,
         bajoMinimo: Number(e.sueldo_diario) > 0 && Number(e.sueldo_diario) < minimo,

@@ -14,11 +14,11 @@ type Datos = { ok: boolean; error?: string; hoy: string; lunes: string; dias: st
 const DS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 const sumar = (f: string, n: number) => { const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
-const horas = (m: number) => `${Math.round(m / 6) / 10} h`
+const horas = (m: number) => m > 0 && m < 60 ? `${m} min` : `${Math.round(m / 6) / 10} h`
 const CAMPO: Record<string, string> = { entrada: 'Entrada', comida_salida: 'Sale a comer', comida_regreso: 'Regresa', salida: 'Salida', incidencia: 'Justificación' }
 const ESTADO: Record<string, [string, string]> = {
   trabajado: ['', ''], falta: ['Falta', 'bg-red-50 text-red-700'], descanso: ['Descanso', 'bg-zinc-100 text-zinc-500'], festivo: ['Festivo', 'bg-sky-50 text-sky-700'],
-  vacaciones: ['Vacaciones', 'bg-sky-50 text-sky-700'], incidencia: ['Justificado', 'bg-violet-50 text-violet-700'], pendiente: ['', ''], sin_horario: ['Sin horario', 'bg-zinc-50 text-zinc-400'],
+  vacaciones: ['Vacaciones', 'bg-sky-50 text-sky-700'], incidencia: ['Justificado', 'bg-violet-50 text-violet-700'], pendiente: ['', ''], antes_ingreso: ['', ''], sin_horario: ['Sin horario', 'bg-zinc-50 text-zinc-400'],
 }
 
 export default function AsistenciaPage() {

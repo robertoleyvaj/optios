@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.19.1 (15 dic 2026)
+- Asistencia: tolerancia de 10 min también para horas de más (2 min de más ya no cuentan como extra); los días antes de la fecha de ingreso ya no salen como falta; minutos se muestran como "min".
+
 ## v2.19.0 (15 dic 2026)
 - **Checador con 4 marcas** (registro electrónico de jornada, LFT art. 132 fr. XXXIV, obligatorio desde 2027): Entrada, Salgo a comer, Regresé de comer y Salida. La hora la pone el servidor; cada marca se guarda una vez y en orden; solo desde la computadora de la óptica. Horas trabajadas sin contar la comida.
 - **Equipo → Asistencia** (solo administrador): la semana de cada empleado contra su horario (Horarios o el de su ficha): retardos (más de 10 min), salidas antes, comida larga, faltas, descansos, festivos, vacaciones, trabajo en descanso o festivo, horas de más con el tope 2027 (9 h al doble, el resto al triple). Aviso si un sueldo diario queda abajo del mínimo de la zona fronteriza ($462.91 en 2027).
