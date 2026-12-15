@@ -36,7 +36,11 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// Marcar entrada o salida. Body: { usuario_id, usuario_nombre, sucursal, tipo: 'entrada'|'salida' }
+// Marcar. Body: { usuario_id, usuario_nombre, sucursal, tipo: 'entrada'|'comida_salida'|'comida_regreso'|'salida' }
+// La hora SIEMPRE la pone el servidor (registro electrónico de jornada, LFT art. 132 fr. XXXIV).
+// Cada marca se escribe una sola vez; si ya existe no se sobrescribe. Solo el administrador corrige (/api/asistencia).
+const ORDEN = ['entrada', 'comida_salida', 'comida_regreso', 'salida'] as const
+type Tipo = typeof ORDEN[number]
 export async function POST(req: NextRequest) {
   const g = await requireRol(TODOS); if (!g.ok) return g.res
   try {
@@ -45,51 +49,36 @@ export async function POST(req: NextRequest) {
     if (/Mobi|Android|iPhone|iPad|iPod|Windows Phone|BlackBerry/i.test(ua)) {
       return NextResponse.json({ ok: false, error: 'El registro de asistencia solo se permite desde la computadora de la óptica.' }, { status: 403 })
     }
-
     const { usuario_id, usuario_nombre, sucursal, tipo } =
       await req.json() as { usuario_id?: string; usuario_nombre?: string; sucursal?: string; tipo?: string }
     if (usuario_id && usuario_id !== g.usuario.id) {
       return NextResponse.json({ ok: false, error: 'Solo puedes registrar tu propia asistencia' }, { status: 403 })
     }
-    if (!usuario_id || (tipo !== 'entrada' && tipo !== 'salida')) {
+    if (!usuario_id || !ORDEN.includes(tipo as Tipo)) {
       return NextResponse.json({ ok: false, error: 'Faltan datos (usuario_id, tipo)' }, { status: 400 })
     }
-
+    const t = tipo as Tipo
     const sb = createAdminClient()
     const fecha = hoyTJ()
     const ahora = new Date().toISOString()
+    const { data: ex } = await sb.from('asistencias').select('*').eq('usuario_id', usuario_id).eq('fecha', fecha).maybeSingle()
 
-    const { data: existente } = await sb.from('asistencias')
-      .select('*').eq('usuario_id', usuario_id).eq('fecha', fecha).maybeSingle()
+    if (ex?.[t]) return NextResponse.json({ ok: true, asistencia: ex, yaRegistrado: true })
+    // Orden lógico de las marcas
+    if (t !== 'entrada' && !ex?.entrada) return NextResponse.json({ ok: false, error: 'Primero registra tu entrada' }, { status: 400 })
+    if (ex?.salida) return NextResponse.json({ ok: false, error: 'Tu salida de hoy ya está registrada' }, { status: 400 })
+    if (t === 'comida_regreso' && !ex?.comida_salida) return NextResponse.json({ ok: false, error: 'Primero registra tu salida a comer' }, { status: 400 })
+    if (t === 'comida_salida' && ex?.comida_regreso) return NextResponse.json({ ok: false, error: 'Tu comida de hoy ya está registrada' }, { status: 400 })
+    if (t === 'salida' && ex?.comida_salida && !ex?.comida_regreso) return NextResponse.json({ ok: false, error: 'Primero registra tu regreso de comer' }, { status: 400 })
 
-    if (tipo === 'entrada') {
-      if (existente?.entrada) {
-        return NextResponse.json({ ok: true, asistencia: existente, yaRegistrado: true })
-      }
-      if (existente) {
-        const { data, error } = await sb.from('asistencias')
-          .update({ entrada: ahora, sucursal: sucursal ?? existente.sucursal }).eq('id', existente.id).select().single()
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 })
-        return NextResponse.json({ ok: true, asistencia: data })
-      }
-      const { data, error } = await sb.from('asistencias')
-        .insert({ usuario_id, usuario_nombre, sucursal, fecha, entrada: ahora }).select().single()
+    if (ex) {
+      const { data, error } = await sb.from('asistencias').update({ [t]: ahora, ...(t === 'entrada' && sucursal ? { sucursal } : {}) }).eq('id', ex.id).select().single()
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 })
       return NextResponse.json({ ok: true, asistencia: data })
     }
-
-    // salida
-    if (existente) {
-      const { data, error } = await sb.from('asistencias')
-        .update({ salida: ahora }).eq('id', existente.id).select().single()
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 })
-      return NextResponse.json({ ok: true, asistencia: data })
-    }
-    // salida sin entrada previa (raro): crea la fila con solo salida
-    const { data, error } = await sb.from('asistencias')
-      .insert({ usuario_id, usuario_nombre, sucursal, fecha, salida: ahora }).select().single()
+    const { data, error } = await sb.from('asistencias').insert({ usuario_id, usuario_nombre, sucursal, fecha, entrada: ahora }).select().single()
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 })
-    return NextResponse.json({ ok: true, asistencia: data, sinEntrada: true })
+    return NextResponse.json({ ok: true, asistencia: data })
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : 'error' }, { status: 500 })
   }

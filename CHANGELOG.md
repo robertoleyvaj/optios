@@ -2,6 +2,11 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.19.0 (15 dic 2026)
+- **Checador con 4 marcas** (registro electrónico de jornada, LFT art. 132 fr. XXXIV, obligatorio desde 2027): Entrada, Salgo a comer, Regresé de comer y Salida. La hora la pone el servidor; cada marca se guarda una vez y en orden; solo desde la computadora de la óptica. Horas trabajadas sin contar la comida.
+- **Equipo → Asistencia** (solo administrador): la semana de cada empleado contra su horario (Horarios o el de su ficha): retardos (más de 10 min), salidas antes, comida larga, faltas, descansos, festivos, vacaciones, trabajo en descanso o festivo, horas de más con el tope 2027 (9 h al doble, el resto al triple). Aviso si un sueldo diario queda abajo del mínimo de la zona fronteriza ($462.91 en 2027).
+- Correcciones solo del administrador con motivo obligatorio y bitácora: la marca original nunca se pierde. Justificar un día (permiso, incapacidad). Requiere checador_1_marcas.sql.
+
 ## v2.18.0 (15 dic 2026)
 - **Agenda nueva** (Etapa 2 de Seguimiento): vista de Día, Semana y **Mes**. Tipos de cita que sí se usan: Examen de la vista (dice si es primera vez o ya es paciente), Seguimiento 1/2/3 y Ajuste o garantía; los tipos viejos se muestran como Examen de la vista. "¿Cómo nos contactó?" (pasó, llamada, WhatsApp, Facebook/Instagram, web) y aviso si el paciente ya tiene otra cita pendiente.
 - Al tocar una cita: recorrido Agendada → Confirmada → Llegó → En consulta → Atendida y "¿Qué pasó?" (confirmó, llegó, no llegó, cambiar, cancelar). Al llegar: revisión de seguimiento (mini test: agudeza OD/OI/cerca y 4 preguntas; sugiere examen si sale mal), examen o venta con el paciente cargado. Al guardar el mini test ofrece agendar el siguiente seguimiento.
