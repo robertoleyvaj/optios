@@ -13,7 +13,7 @@ type Hist = { canal: string; resultado: string; fecha: string; quien: string | n
 type Item = {
   clave: string; tipo: 'cita' | 'seg' | 'novino' | 'anual'; grupo: 'cita' | 'seg' | 'anual' | 'pasada'
   paciente_id: string | null; cita_id: string | null; nombre: string; telefono: string | null; sucursal: string | null
-  fecha: string; hora: string | null; detalle: string; sub: string; numero_malo: boolean
+  fecha: string; hora: string | null; detalle: string; sub: string; numero_malo: boolean; avisos?: string[]
   est: 'pendiente' | 'hecho' | 'espera' | 'whatsapp'; txt: string; vuelve: string | null; historial: Hist[]
 }
 type Datos = { ok: boolean; error?: string; sinTablas?: boolean; hoy: string; lunes: string; domingo: string; esAdmin: boolean; items: Item[] }
@@ -36,7 +36,7 @@ const RES: Record<string, string> = {
   Confirmada: 'Confirmada', 'Ya vino': 'Ya vino', Cancelada: 'Cancelada',
 }
 const SECCIONES: { k: Item['grupo']; t: string; d: string }[] = [
-  { k: 'cita', t: 'Confirmar citas', d: 'Citas de primera vez de esta semana en la Agenda' },
+  { k: 'cita', t: 'Confirmar citas', d: 'Citas de examen de esta semana en la Agenda (primera vez o pacientes que regresan)' },
   { k: 'seg', t: 'Seguimientos', d: 'Citas de seguimiento de esta semana y quienes no llegaron a la suya' },
   { k: 'anual', t: 'Revisión anual', d: 'Se cumple un año (o más) de su último examen esta semana' },
 ]
@@ -160,6 +160,7 @@ function Fila({ i, hoy, admin, abrir }: { i: Item; hoy: string; admin: boolean; 
             {RES[h.resultado] ?? h.resultado} · {fCorta(h.fecha)}{h.quien ? ` · ${h.quien.split(' ')[0]}` : ''}{h.resultado === 'despues' && h.volver_el ? ` · llamar el ${fCorta(h.volver_el)}` : ''}
           </p>
         ))}
+        {(i.avisos ?? []).map(a => <p key={a} className="text-[12px] text-amber-700 mt-0.5">{a}</p>)}
         {i.est === 'whatsapp' && <p className="text-[12px] text-red-700 mt-0.5">{intentos} intentos sin respuesta · pasa a WhatsApp</p>}
       </div>
       <div className="col-start-2 md:col-start-auto flex items-center gap-2 text-[13.5px] min-w-0">

@@ -90,7 +90,17 @@ export async function GET(req: NextRequest) {
       return { est, txt, vuelve, historial: h.map(c => ({ canal: c.canal, resultado: c.resultado, fecha: c.created_at, quien: c.usuario_nombre, nota: c.nota, volver_el: c.volver_el })) }
     }
 
-    type Item = ReturnType<typeof estado> & { clave: string; tipo: string; grupo: string; paciente_id: string | null; cita_id: string | null; nombre: string; telefono: string | null; sucursal: string | null; fecha: string; hora: string | null; detalle: string; sub: string; numero_malo: boolean }
+    // ¿Ya era paciente? (tiene examen antes de la cita) y ¿tiene más de una cita esta semana?
+    const idsCita = [...new Set(citas.map(c => c.paciente_id).filter(Boolean) as string[])]
+    const primerExamen = new Map<string, string>()
+    for (let i = 0; i < idsCita.length; i += 300) {
+      const { data } = await sb.from('recetas').select('paciente_id, fecha').in('paciente_id', idsCita.slice(i, i + 300)).order('fecha').limit(5000)
+      for (const r of data ?? []) if (r.paciente_id && r.fecha && !primerExamen.has(r.paciente_id)) primerExamen.set(r.paciente_id, String(r.fecha).slice(0, 10))
+    }
+    const citasPorPaciente = new Map<string, number>()
+    for (const c of citas) if (c.paciente_id && c.estado !== 'cancelada') citasPorPaciente.set(c.paciente_id, (citasPorPaciente.get(c.paciente_id) ?? 0) + 1)
+
+    type Item = ReturnType<typeof estado> & { clave: string; tipo: string; grupo: string; paciente_id: string | null; cita_id: string | null; nombre: string; telefono: string | null; sucursal: string | null; fecha: string; hora: string | null; detalle: string; sub: string; numero_malo: boolean; avisos?: string[] }
     const malos = new Set(contactos.filter(c => c.resultado === 'malo' && c.paciente_id).map(c => c.paciente_id!))
     const items: Item[] = []
     const datosCita = (c: Cita) => { const p = c.paciente_id ? pac.get(c.paciente_id) : undefined; return { nombre: p?.nombre || c.paciente_nombre || 'Sin nombre', telefono: p?.telefono || c.paciente_telefono, sucursal: c.sucursal } }
@@ -98,8 +108,12 @@ export async function GET(req: NextRequest) {
       if (c.estado === 'no_asistio') continue
       const esSeg = (c.tipo ?? '').toLowerCase().startsWith('revisi') && !!c.seguimiento
       const clave = `cita:${c.id}`
+      const yaEra = !!c.paciente_id && !!primerExamen.get(c.paciente_id) && primerExamen.get(c.paciente_id)! < c.fecha
+      const dobles = c.paciente_id ? citasPorPaciente.get(c.paciente_id) ?? 0 : 0
+      const avisos = [!esSeg && yaEra ? `Ya es paciente (examen desde ${primerExamen.get(c.paciente_id!)})` : '', dobles > 1 ? `Tiene ${dobles} citas esta semana` : ''].filter(Boolean)
       items.push({ ...estado(clave, c.estado), clave, tipo: esSeg ? 'seg' : 'cita', grupo: esSeg ? 'seg' : 'cita', paciente_id: c.paciente_id, cita_id: c.id, ...datosCita(c),
-        fecha: c.fecha, hora: c.hora?.slice(0, 5) ?? null, detalle: esSeg ? `Seguimiento ${c.seguimiento}` : (c.tipo || 'Cita'), sub: c.notas?.slice(0, 80) || '', numero_malo: !!c.paciente_id && malos.has(c.paciente_id) })
+        fecha: c.fecha, hora: c.hora?.slice(0, 5) ?? null, detalle: esSeg ? `Seguimiento ${c.seguimiento}` : (yaEra ? 'Examen · ya es paciente' : 'Primera vez'), sub: c.notas?.slice(0, 80) || '',
+        numero_malo: !!c.paciente_id && malos.has(c.paciente_id), avisos })
     }
     for (const c of novino) {
       const clave = `novino:${c.id}`
