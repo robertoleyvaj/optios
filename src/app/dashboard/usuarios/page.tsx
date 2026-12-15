@@ -94,39 +94,17 @@ function UsuariosPage() {
     if (!editando && !form.password) { setError('La contraseña es requerida para nuevos usuarios'); return }
     setGuardando(true); setError('')
 
-    const sb = createClient()
-
-    // Generar iniciales automáticas si no se ponen
-    const iniciales = form.iniciales.trim() ||
-      form.nombre.trim().split(/\s+/).map(n => n[0]).join('').slice(0, 2).toUpperCase()
-
-    const payload: Record<string, unknown> = {
-      username: form.username.trim().toLowerCase(),
-      nombre: form.nombre.trim(),
-      apodo: form.apodo.trim() || form.nombre.trim().split(' ')[0],
-      iniciales,
-      rol: form.rol,
-      sucursal: form.sucursal,
-      nombre_receta: form.nombre_receta.trim(),
-      activo: form.activo,
-    }
-    // OJO: el password NO se guarda en la tabla usuarios (era texto plano = leak).
-    // La contraseña real vive cifrada en Supabase Auth. La gestión de auth se hará
-    // por una ruta de servidor con service_role (pendiente).
-
-    let err
-    if (editando) {
-      ;({ error: err } = await sb.from('usuarios').update(payload).eq('id', editando.id))
-    } else {
-      ;({ error: err } = await sb.from('usuarios').insert(payload))
-    }
-
-    if (err) {
-      setError(err.message.includes('unique') ? 'Ese username ya existe' : err.message)
-    } else {
-      setModal(false)
-      cargar()
-    }
+    // Se guarda por el servidor: crea/actualiza también el acceso (Supabase Auth) con la contraseña
+    try {
+      const r = await fetch('/api/usuarios', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        id: editando?.id, username: form.username, password: form.password, nombre: form.nombre, apodo: form.apodo,
+        iniciales: form.iniciales, rol: form.rol, sucursal: form.sucursal, nombre_receta: form.nombre_receta, activo: form.activo,
+      }) })
+      const j = await r.json()
+      if (!j.ok) setError(j.error || 'No se pudo guardar')
+      else if (j.sinAcceso) setError('Guardado, pero este usuario todavía no tiene acceso: escríbele una contraseña nueva y guarda otra vez.')
+      else { setModal(false); cargar() }
+    } catch { setError('Sin conexión') }
     setGuardando(false)
   }
 

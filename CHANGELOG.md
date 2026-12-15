@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.16.1 (15 dic 2026)
+- Usuarios: al crear un usuario (o ponerle contraseña nueva) ahora sí se crea su acceso para iniciar sesión. Antes solo se guardaba la ficha y la contraseña se perdía, por eso los nuevos no podían entrar.
+
 ## v2.16.0 (10 dic 2026)
 - Caja (solo administrador): lápiz en cada ingreso y egreso manual para corregir monto, método (pesos/dólares), categoría y descripción, o borrarlo. Solo toca movimientos de caja, nunca Finanzas.
 - Caja · Historial: botón "Reimprimir corte" dentro del desglose de cualquier corte anterior (sale marcado como REIMPRESIÓN).
