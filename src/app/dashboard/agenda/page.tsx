@@ -6,8 +6,10 @@ import { formatFecha } from '@/lib/fecha'
 import {
   ChevronLeft, ChevronRight, Plus, X, Save, Clock, Store,
   FileText, ChevronDown, XCircle, Calendar, Search, UserCheck,
-  User, Phone, Mail, Eye, CreditCard, Pencil,
+  User, Phone, Mail, Eye, CreditCard, Pencil, PhoneCall, MessageCircle, Stethoscope, AlertTriangle,
 } from 'lucide-react'
+import Link from 'next/link'
+import { Recorrido, QuePaso, MiniTest, VistaMes } from '@/components/agenda/Seguimiento'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type EstadoCita = 'agendada' | 'confirmada' | 'atendida' | 'cancelada' |
@@ -26,6 +28,7 @@ type Cita = {
   sucursal: string
   notas: string
   estado: EstadoCita
+  origen: string
 }
 
 type DetallePaciente = {
@@ -37,12 +40,19 @@ type DetalleData = {
   paciente: DetallePaciente | null
   lastReceta: { tipo: string; fecha: string } | null
   lastVenta: { folio: string; total: number; created_at: string } | null
+  primerExamen: string | null
+  seg: { contactos: { canal: string; resultado: string; volver_el: string | null; usuario_nombre: string | null; created_at: string }[]; revisiones: { seguimiento: number | null; av_od: string | null; av_oi: string | null; resultado: string; usuario_nombre: string | null; created_at: string }[] }
 }
 
 type PacienteBuscador = { id: string; nombre: string; telefono: string }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
-const TIPOS_CITA = ['Examen visual', 'Cita web', 'Revisión', 'Consulta', 'Lentes de contacto']
+// Tipos de cita que sí se usan. Los viejos (Examen visual, Cita web, Consulta, Lentes de contacto) se ven como "Examen de la vista".
+const TIPOS_CITA = ['Examen de la vista', 'Revisión', 'Ajuste o garantía']
+const ORIGENES = ['Pasó a la óptica', 'Llamada', 'WhatsApp', 'Facebook / Instagram', 'Página web']
+const tipoBase = (t: string) => t === 'Revisión' ? 'Revisión' : t === 'Ajuste o garantía' ? 'Ajuste o garantía' : 'Examen de la vista'
+const COLOR_TIPO: Record<string, string> = { 'Examen de la vista': '#6366F1', 'Revisión': '#A855F7', 'Ajuste o garantía': '#F97316' }
+const RES_SEG: Record<string, string> = { confirmo: 'Confirmó', cambia: 'Cambió de día', cancela: 'Canceló', agendo: 'Se agendó', pospone: 'Recordar más adelante', yano: 'Ya no', sono: 'Sonó, no contestó', buzon: 'Mandó a buzón', despues: 'Pidió que le llamen después', malo: 'Número equivocado', wa: 'WhatsApp enviado' }
 const SUCURSALES = ['Baja Visión', '5 de Mayo', 'Plaza Laureles']
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 const DIAS_LABEL = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
@@ -64,12 +74,11 @@ const EC: Record<EstadoCita, { label: string; bg: string; text: string; dot: str
 }
 
 const TIPO_STYLE: Record<string, { bg: string; border: string; text: string }> = {
-  'Examen visual':      { bg: 'bg-indigo-50',  border: 'border-l-indigo-400',  text: 'text-indigo-800'  },
-  'Cita web':           { bg: 'bg-teal-50',    border: 'border-l-teal-400',    text: 'text-teal-800'    },
+  'Examen de la vista': { bg: 'bg-indigo-50',  border: 'border-l-indigo-400',  text: 'text-indigo-800'  },
   'Revisión':           { bg: 'bg-purple-50',  border: 'border-l-purple-400',  text: 'text-purple-800'  },
-  'Consulta':           { bg: 'bg-blue-50',    border: 'border-l-blue-400',    text: 'text-blue-800'    },
-  'Lentes de contacto': { bg: 'bg-orange-50',  border: 'border-l-orange-400',  text: 'text-orange-800'  },
+  'Ajuste o garantía':  { bg: 'bg-orange-50',  border: 'border-l-orange-400',  text: 'text-orange-800'  },
 }
+const estiloTipo = (t: string) => TIPO_STYLE[tipoBase(t)]
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const fmt = (d: Date) => formatFecha(d)
@@ -101,9 +110,9 @@ function edad(fNac: string) {
 
 const formVacio = (suc = 'Baja Visión'): Omit<Cita, 'id'> => ({
   pacienteId: null, paciente: '', telefono: '',
-  tipo: 'Examen visual', seguimiento: null,
+  tipo: 'Examen de la vista', seguimiento: null,
   fecha: fmt(hoy), hora: '10:00', duracion: 45,
-  sucursal: suc, notas: '', estado: 'agendada',
+  sucursal: suc, notas: '', estado: 'agendada', origen: '',
 })
 
 // ── MiniCalendar ──────────────────────────────────────────────────────────────
@@ -250,7 +259,8 @@ export default function AgendaPage() {
   const [cargando, setCargando]       = useState(true)
   const [usuario, setUsuario]         = useState({ nombre: '', sucursal: '' })
   const [fecha, setFecha]             = useState(new Date())
-  const [vista, setVista]             = useState<'dia' | 'semana'>('dia')
+  const [vista, setVista]             = useState<'dia' | 'semana' | 'mes'>('dia')
+  const [miniTest, setMiniTest]       = useState<Cita | null>(null)
   const [sucFiltro, setSucFiltro]     = useState('Todas')
   const [search, setSearch]           = useState('')
   const [citaSel, setCitaSel]         = useState<Cita | null>(null)
@@ -302,6 +312,7 @@ export default function AgendaPage() {
       fecha: c.fecha as string, hora: (c.hora as string) ?? '10:00',
       duracion: (c.duracion as number) ?? 30, sucursal: c.sucursal as string,
       notas: (c.notas as string) ?? '', estado: (c.estado as EstadoCita) ?? 'agendada',
+      origen: (c.origen as string) ?? '',
     })))
     setCargando(false)
   }, [])
@@ -324,14 +335,18 @@ export default function AgendaPage() {
     if (!c.pacienteId) return
     setCargDet(true)
     const sb = createClient()
-    const [{ data: pac }, { data: rec }, { data: ven }] = await Promise.all([
+    const [{ data: pac }, { data: rec }, { data: ven }, { data: pri }, seg] = await Promise.all([
       sb.from('pacientes').select('id,nombre,apellido,telefono,email,fecha_nacimiento').eq('id', c.pacienteId).single(),
       sb.from('recetas').select('tipo,fecha').eq('paciente_id', c.pacienteId).order('fecha', { ascending: false }).limit(1),
       sb.from('ventas').select('folio,total,created_at').eq('paciente_id', c.pacienteId).order('created_at', { ascending: false }).limit(1),
+      sb.from('recetas').select('fecha').eq('paciente_id', c.pacienteId).order('fecha', { ascending: true }).limit(1),
+      fetch(`/api/seguimiento/paciente?id=${c.pacienteId}`).then(r => r.json()).catch(() => null),
     ])
     setDetData({
       paciente: pac as DetallePaciente | null,
       lastReceta: rec?.[0] ? { tipo: (rec[0] as { tipo: string; fecha: string }).tipo, fecha: (rec[0] as { tipo: string; fecha: string }).fecha } : null,
+      primerExamen: pri?.[0] ? String((pri[0] as { fecha: string }).fecha).slice(0, 10) : null,
+      seg: seg?.ok ? { contactos: seg.contactos ?? [], revisiones: seg.revisiones ?? [] } : { contactos: [], revisiones: [] },
       lastVenta: ven?.[0] ? { folio: (ven[0] as { folio: string; total: number; created_at: string }).folio, total: (ven[0] as { folio: string; total: number; created_at: string }).total, created_at: (ven[0] as { folio: string; total: number; created_at: string }).created_at } : null,
     })
     setCargDet(false)
@@ -347,8 +362,11 @@ export default function AgendaPage() {
   const hoyList    = citasDia(fmt(hoy))
   const diaList    = citasDia(fechaStr)
   const fechasSets = new Set(filtered.map(c => c.fecha))
-  const pendientes = filtered.filter(c => c.fecha >= fmt(hoy) && c.estado === 'agendada')
-    .sort((a,b) => a.fecha.localeCompare(b.fecha) || a.hora.localeCompare(b.hora)).slice(0, 4)
+  const semHoy = getSemana(hoy).map(fmt)
+  const sinConfirmar = filtered.filter(c => semHoy.includes(c.fecha) && c.fecha >= fmt(hoy) && c.estado === 'agendada')
+    .sort((a,b) => a.fecha.localeCompare(b.fecha) || a.hora.localeCompare(b.hora))
+  const segSemana = filtered.filter(c => semHoy.includes(c.fecha) && c.tipo === 'Revisión' && c.estado !== 'cancelada').length
+  const noVinieron = filtered.filter(c => c.estado === 'no_asistio' && c.fecha >= fmt(new Date(Date.now() - 30 * 864e5))).length
 
   // Current time line
   const nowMins    = (ahora.getHours() - START_H) * 60 + ahora.getMinutes()
@@ -362,9 +380,9 @@ export default function AgendaPage() {
   }
   const abrirEditar = (c: Cita) => {
     setEditando(c)
-    setForm({ pacienteId: c.pacienteId, paciente: c.paciente, telefono: c.telefono, tipo: c.tipo,
+    setForm({ pacienteId: c.pacienteId, paciente: c.paciente, telefono: c.telefono, tipo: tipoBase(c.tipo),
       seguimiento: c.seguimiento, fecha: c.fecha, hora: c.hora, duracion: c.duracion,
-      sucursal: c.sucursal, notas: c.notas, estado: c.estado })
+      sucursal: c.sucursal, notas: c.notas, estado: c.estado, origen: c.origen })
     setModal(true)
   }
 
@@ -375,13 +393,17 @@ export default function AgendaPage() {
     const p = { paciente_id: form.pacienteId, paciente_nombre: form.paciente,
       paciente_telefono: form.telefono, tipo: form.tipo, seguimiento: form.seguimiento,
       fecha: form.fecha, hora: form.hora, duracion: form.duracion,
-      sucursal: form.sucursal, notas: form.notas, estado: form.estado }
+      sucursal: form.sucursal, notas: form.notas, estado: form.estado, origen: form.origen || null }
+    // Si todavía no se corrió seguimiento_2_agenda.sql (columna origen), se guarda sin ella
+    const sinOrigen = (e: { message?: string } | null) => !!e?.message?.includes('origen')
     if (editando) {
-      await sb.from('citas').update(p).eq('id', editando.id)
+      const { error: eu } = await sb.from('citas').update(p).eq('id', editando.id)
+      if (sinOrigen(eu)) { const { origen: _o, ...p2 } = p; void _o; await sb.from('citas').update(p2).eq('id', editando.id) }
       setCitas(prev => prev.map(c => c.id === editando.id ? { ...c, ...form } : c))
       if (citaSel?.id === editando.id) setCitaSel({ ...editando, ...form })
     } else {
-      const { data } = await sb.from('citas').insert(p).select().single()
+      let { data, error: ei } = await sb.from('citas').insert(p).select().single()
+      if (sinOrigen(ei)) { const { origen: _o, ...p2 } = p; void _o; ({ data, error: ei } = await sb.from('citas').insert(p2).select().single()) }
       if (data) setCitas(prev => [...prev, { id: (data as { id: string }).id, ...form }])
     }
     setGuardando(false); setModal(false)
@@ -395,7 +417,36 @@ export default function AgendaPage() {
 
   const f = <K extends keyof typeof form>(k: K, v: typeof form[K]) => setForm(p => ({ ...p, [k]: v }))
 
-  const tipoLabel = (c: Cita) => c.tipo === 'Revisión' && c.seguimiento ? `Revisión ${c.seguimiento}` : c.tipo
+  const tipoLabel = (c: Cita) => c.tipo === 'Revisión' ? (c.seguimiento ? `Seguimiento ${c.seguimiento}` : 'Seguimiento') : tipoBase(c.tipo)
+
+  // Ir a hacer el examen o la venta desde la cita (la cita pasa a "En consulta")
+  const irExamen = async (c: Cita) => { await cambiarEstado(c.id, 'en_consulta'); window.location.href = c.pacienteId ? `/dashboard/consulta/nueva?pacienteId=${c.pacienteId}` : '/dashboard/consulta/nueva' }
+  const irVenta = async (c: Cita) => { await cambiarEstado(c.id, 'en_consulta'); window.location.href = c.pacienteId ? `/dashboard/ventas/nueva?pacienteId=${c.pacienteId}` : `/dashboard/ventas/nueva?nombre=${encodeURIComponent(c.paciente)}` }
+
+  // Citas pendientes de este paciente (para avisar al agendar otra)
+  const otrasCitas = form.pacienteId ? citas.filter(c => c.pacienteId === form.pacienteId && c.id !== editando?.id && c.fecha >= fmt(hoy) && !['cancelada', 'atendida', 'no_asistio'].includes(c.estado)) : []
+
+  // Enlaces desde Seguimiento: ?cita=<id>[&editar=1] · ?nueva=1&paciente_id=&nombre=&tel=&tipo=&seguimiento=
+  const enlaceUsado = useRef(false)
+  useEffect(() => {
+    if (enlaceUsado.current || cargando || typeof window === 'undefined') return
+    const q = new URLSearchParams(window.location.search)
+    const citaId = q.get('cita')
+    if (citaId) {
+      const c = citas.find(x => x.id === citaId)
+      if (c) { enlaceUsado.current = true; setFecha(new Date(c.fecha + 'T12:00:00')); setVista('dia'); cargarDetalle(c); if (q.get('editar')) abrirEditar(c) }
+      return
+    }
+    if (q.get('nueva')) {
+      enlaceUsado.current = true
+      const suc = usuario.sucursal && usuario.sucursal !== 'Todas' ? usuario.sucursal : 'Baja Visión'
+      setEditando(null)
+      setForm({ ...formVacio(suc), fecha: fechaStr, pacienteId: q.get('paciente_id'), paciente: q.get('nombre') ?? '', telefono: q.get('tel') ?? '',
+        tipo: q.get('tipo') === 'Revisión' ? 'Revisión' : 'Examen de la vista', seguimiento: Number(q.get('seguimiento')) || null, origen: 'Llamada' })
+      setModal(true)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cargando, citas])
 
   const horaOpts = () => {
     const opts = []
@@ -434,27 +485,17 @@ export default function AgendaPage() {
           ))}
         </div>
 
-        {/* Pendientes de confirmar */}
-        {pendientes.length > 0 && (
-          <>
-            <div className="h-px bg-zinc-100 mx-4"/>
-            <div className="px-4 py-3 flex-shrink-0">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Pendientes</span>
-                <span className="text-[10px] bg-amber-100 text-amber-600 px-1.5 py-0.5 rounded font-bold">{pendientes.length}</span>
-              </div>
-              {pendientes.map(c => (
-                <button key={c.id} onClick={() => { setFecha(new Date(c.fecha+'T12:00:00')); setVista('dia'); cargarDetalle(c) }}
-                  className="w-full text-left px-2 py-1.5 rounded hover:bg-amber-50 mb-1">
-                  <p className="text-xs font-semibold text-zinc-700 truncate">{c.paciente}</p>
-                  <p className="text-[10px] text-zinc-400">
-                    {c.fecha === fmt(hoy) ? 'Hoy' : c.fecha === fmt(new Date(Date.now()+86400000)) ? 'Mañana' : c.fecha} · {c.hora}
-                  </p>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
+        {/* Seguimiento de la semana */}
+        <div className="h-px bg-zinc-100 mx-4"/>
+        <div className="px-4 py-3 flex-shrink-0">
+          <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-2">Seguimiento · esta semana</p>
+          <div className="space-y-1 text-xs text-zinc-600">
+            <div className="flex justify-between"><span>Citas sin confirmar</span><b className={sinConfirmar.length ? 'text-amber-600' : 'text-zinc-400'}>{sinConfirmar.length}</b></div>
+            <div className="flex justify-between"><span>Seguimientos</span><b>{segSemana}</b></div>
+            <div className="flex justify-between"><span>No vinieron (30 días)</span><b className={noVinieron ? 'text-red-600' : 'text-zinc-400'}>{noVinieron}</b></div>
+          </div>
+          <Link href="/dashboard/seguimiento" className="mt-2.5 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-xs font-semibold text-zinc-700"><PhoneCall className="w-3.5 h-3.5"/>Abrir Seguimiento</Link>
+        </div>
       </aside>
 
       {/* ── MAIN ──────────────────────────────────────────────────────────── */}
@@ -462,16 +503,16 @@ export default function AgendaPage() {
 
         {/* Header */}
         <div className="bg-white border-b border-zinc-200 px-3 md:px-5 py-3 flex flex-wrap items-center gap-2 md:gap-2.5 flex-shrink-0">
-          <button onClick={() => { const d = new Date(fecha); d.setDate(d.getDate()-(vista==='dia'?1:7)); setFecha(d) }}
+          <button onClick={() => { const d = new Date(fecha); if (vista === 'mes') d.setMonth(d.getMonth()-1); else d.setDate(d.getDate()-(vista==='dia'?1:7)); setFecha(d) }}
             className="w-8 h-8 flex items-center justify-center rounded-lg border border-zinc-200 hover:bg-zinc-100">
             <ChevronLeft className="w-4 h-4 text-zinc-500"/>
           </button>
           <span className="min-w-[160px] text-center text-sm font-bold text-zinc-800">
             {vista === 'dia'
               ? fecha.toLocaleDateString('es-MX', { weekday:'short', day:'numeric', month:'long' })
-              : `${MESES[semana[0].getMonth()]} ${semana[0].getFullYear()}`}
+              : vista === 'mes' ? `${MESES[fecha.getMonth()]} ${fecha.getFullYear()}` : `${MESES[semana[0].getMonth()]} ${semana[0].getFullYear()}`}
           </span>
-          <button onClick={() => { const d = new Date(fecha); d.setDate(d.getDate()+(vista==='dia'?1:7)); setFecha(d) }}
+          <button onClick={() => { const d = new Date(fecha); if (vista === 'mes') d.setMonth(d.getMonth()+1); else d.setDate(d.getDate()+(vista==='dia'?1:7)); setFecha(d) }}
             className="w-8 h-8 flex items-center justify-center rounded-lg border border-zinc-200 hover:bg-zinc-100">
             <ChevronRight className="w-4 h-4 text-zinc-500"/>
           </button>
@@ -496,10 +537,10 @@ export default function AgendaPage() {
               </div>
             )}
             <div className="flex border border-zinc-200 rounded-lg overflow-hidden">
-              {(['dia','semana'] as const).map((v,i) => (
+              {(['dia','semana','mes'] as const).map((v,i) => (
                 <button key={v} onClick={() => setVista(v)}
                   className={`px-3 py-1.5 text-xs font-medium transition-colors ${vista===v?'bg-[#0B0E14] text-white':'text-zinc-500 hover:bg-zinc-100'}`}>
-                  {['Día','Semana'][i]}
+                  {['Día','Semana','Mes'][i]}
                 </button>
               ))}
             </div>
@@ -557,7 +598,7 @@ export default function AgendaPage() {
                 {diaList.map(c => {
                   const top    = minsDesdeInicio(c.hora) * PX_MIN
                   const height = Math.max(c.duracion * PX_MIN, 32)
-                  const ts     = TIPO_STYLE[c.tipo] ?? TIPO_STYLE['Consulta']
+                  const ts     = estiloTipo(c.tipo)
                   const ec     = EC[c.estado]
                   const compact = height < 48
                   return (
@@ -600,6 +641,11 @@ export default function AgendaPage() {
               </div>
             )}
 
+            {/* ── MES ── */}
+            {vista === 'mes' && (
+              <VistaMes mes={fecha} citas={filtered} hoy={fmt(hoy)} colorTipo={t => COLOR_TIPO[tipoBase(t)]} onDia={d => { setFecha(d); setVista('dia') }}/>
+            )}
+
             {/* ── SEMANA ── */}
             {vista === 'semana' && (
               <div>
@@ -636,7 +682,7 @@ export default function AgendaPage() {
                             </div>
                           )}
                           {cs.map(c => {
-                            const ts = TIPO_STYLE[c.tipo] ?? TIPO_STYLE['Consulta']
+                            const ts = estiloTipo(c.tipo)
                             return (
                               <div key={c.id}
                                 onClick={e => { e.stopPropagation(); setFecha(d); setVista('dia'); cargarDetalle(c) }}
@@ -658,10 +704,10 @@ export default function AgendaPage() {
 
         {/* Legend */}
         <div className="bg-white border-t border-zinc-200 px-3 md:px-5 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 flex-shrink-0">
-          {(Object.entries(EC) as [EstadoCita, typeof EC[EstadoCita]][]).map(([, ec]) => (
-            <div key={ec.label} className="flex items-center gap-1.5 flex-shrink-0">
-              <span className="w-2 h-2 rounded-full" style={{ background: ec.dot }}/>
-              <span className="text-[11px] text-zinc-500">{ec.label}</span>
+          {TIPOS_CITA.map(t => (
+            <div key={t} className="flex items-center gap-1.5 flex-shrink-0">
+              <span className="w-2.5 h-2.5 rounded" style={{ background: COLOR_TIPO[t] }}/>
+              <span className="text-[11px] text-zinc-500">{t === 'Revisión' ? 'Seguimiento' : t}</span>
             </div>
           ))}
         </div>
@@ -679,6 +725,12 @@ export default function AgendaPage() {
                   <span className="w-1.5 h-1.5 rounded-full" style={{ background: EC[citaSel.estado].dot }}/>
                   {EC[citaSel.estado].label}
                 </span>
+                <span className="inline-flex items-center gap-1 mt-1.5 ml-1.5 text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: COLOR_TIPO[tipoBase(citaSel.tipo)] + '1A', color: COLOR_TIPO[tipoBase(citaSel.tipo)] }}>
+                  {tipoLabel(citaSel)}
+                </span>
+                {tipoBase(citaSel.tipo) === 'Examen de la vista' && !cargDet && (
+                  <p className="text-[11px] text-zinc-400 mt-1">{detData?.primerExamen && detData.primerExamen < citaSel.fecha ? `Ya es paciente · examen desde ${detData.primerExamen}` : 'Primera vez'}{citaSel.origen ? ` · ${citaSel.origen}` : ''}</p>
+                )}
               </div>
               <button onClick={() => setCitaSel(null)} className="ml-2 flex-shrink-0 mt-0.5">
                 <X className="w-4 h-4 text-zinc-400 hover:text-zinc-600"/>
@@ -752,16 +804,9 @@ export default function AgendaPage() {
                   )}
                 </div>
                 <div className="pt-2 border-t border-zinc-200">
-                  <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide mb-2">Cambiar estado</p>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {(Object.entries(EC) as [EstadoCita, typeof EC[EstadoCita]][]).map(([estado, ec]) => (
-                      <button key={estado} onClick={() => cambiarEstado(citaSel.id, estado)}
-                        className={`py-1.5 rounded-lg text-[11px] font-semibold border transition-all
-                          ${citaSel.estado===estado ? `${ec.bg} ${ec.text} border-current` : 'border-zinc-200 text-zinc-500 hover:bg-zinc-100'}`}>
-                        {ec.label}
-                      </button>
-                    ))}
-                  </div>
+                  <Recorrido estado={citaSel.estado}/>
+                  <QuePaso c={citaSel} cambiar={e => cambiarEstado(citaSel.id, e)} editar={() => abrirEditar(citaSel)}
+                    irExamen={() => irExamen(citaSel)} irVenta={() => irVenta(citaSel)} abrirMiniTest={() => setMiniTest(citaSel)}/>
                 </div>
               </div>
             )}
@@ -794,6 +839,20 @@ export default function AgendaPage() {
                         <p className="text-xs text-zinc-400 mt-0.5">{detData.lastVenta.folio} · {new Date(detData.lastVenta.created_at).toLocaleDateString('es-MX')}</p></>
                       ) : <p className="text-xs text-zinc-400">Sin compras</p>}
                     </div>
+                    <div className="rounded-lg border border-zinc-200 p-3">
+                      <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                        <PhoneCall className="w-3 h-3"/> Seguimiento
+                      </p>
+                      {(detData?.seg.revisiones ?? []).map((r, i) => (
+                        <p key={`r${i}`} className="text-xs text-zinc-600 flex items-start gap-1.5 py-0.5"><Stethoscope className="w-3 h-3 mt-0.5 flex-none text-zinc-400"/>
+                          <span>Revisión {r.seguimiento ?? ''} · {r.resultado === 'bien' ? 'todo bien' : r.resultado === 'examen' ? 'pasó a examen' : 'garantía'}{r.av_od ? ` · OD ${r.av_od} OI ${r.av_oi ?? '—'}` : ''} · {new Date(r.created_at).toLocaleDateString('es-MX')}</span></p>
+                      ))}
+                      {(detData?.seg.contactos ?? []).map((c, i) => (
+                        <p key={`c${i}`} className="text-xs text-zinc-600 flex items-start gap-1.5 py-0.5">{c.canal === 'whatsapp' ? <MessageCircle className="w-3 h-3 mt-0.5 flex-none text-zinc-400"/> : <Phone className="w-3 h-3 mt-0.5 flex-none text-zinc-400"/>}
+                          <span>{RES_SEG[c.resultado] ?? c.resultado} · {new Date(c.created_at).toLocaleDateString('es-MX')}{c.usuario_nombre ? ` · ${c.usuario_nombre.split(' ')[0]}` : ''}</span></p>
+                      ))}
+                      {!(detData?.seg.revisiones.length || detData?.seg.contactos.length) && <p className="text-xs text-zinc-400">Sin llamadas ni revisiones</p>}
+                    </div>
                   </>
                 )}
               </div>
@@ -823,14 +882,26 @@ export default function AgendaPage() {
               className="flex items-center justify-center gap-2 py-2 border border-zinc-200 rounded-lg text-sm text-zinc-600 font-medium hover:bg-zinc-100">
               <Pencil className="w-3.5 h-3.5"/> Editar cita
             </button>
-            {citaSel.estado !== 'cancelada' && (
-              <button onClick={() => cambiarEstado(citaSel.id, 'cancelada')}
-                className="flex items-center justify-center gap-2 py-2 border border-red-200 rounded-lg text-sm text-red-500 font-medium hover:bg-red-50">
-                <XCircle className="w-3.5 h-3.5"/> Cancelar cita
-              </button>
-            )}
+
           </div>
         </aside>
+      )}
+
+      {miniTest && (
+        <MiniTest c={miniTest} cerrar={() => setMiniTest(null)} irExamen={() => { window.location.href = miniTest.pacienteId ? `/dashboard/consulta/nueva?pacienteId=${miniTest.pacienteId}` : '/dashboard/consulta/nueva' }}
+          listo={async sig => {
+            const c = miniTest
+            setCitas(prev => prev.map(x => x.id === c.id ? { ...x, estado: 'atendida' } : x))
+            if (citaSel?.id === c.id) setCitaSel(prev => prev ? { ...prev, estado: 'atendida' } : null)
+            if (sig) {
+              const p = { paciente_id: c.pacienteId, paciente_nombre: c.paciente, paciente_telefono: c.telefono, tipo: 'Revisión', seguimiento: sig.seguimiento,
+                fecha: sig.fecha, hora: c.hora, duracion: c.duracion, sucursal: c.sucursal, notas: '', estado: 'agendada' }
+              const { data } = await createClient().from('citas').insert(p).select().single()
+              if (data) setCitas(prev => [...prev, { id: (data as { id: string }).id, pacienteId: c.pacienteId, paciente: c.paciente, telefono: c.telefono, tipo: 'Revisión', seguimiento: sig.seguimiento,
+                fecha: sig.fecha, hora: c.hora, duracion: c.duracion, sucursal: c.sucursal, notas: '', estado: 'agendada', origen: '' }])
+            }
+            setMiniTest(null)
+          }}/>
       )}
 
       {/* ── MODAL ─────────────────────────────────────────────────────────── */}
@@ -849,6 +920,12 @@ export default function AgendaPage() {
                   onSelect={p => setForm(prev => ({ ...prev, pacienteId: p.id, paciente: p.nombre, telefono: p.telefono }))}
                   onManual={n => setForm(prev => ({ ...prev, pacienteId: null, paciente: n }))}
                 />
+                {otrasCitas.length > 0 && (
+                  <div className="mt-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex gap-2">
+                    <AlertTriangle className="w-3.5 h-3.5 flex-none mt-0.5"/>
+                    <span>Ya tiene {otrasCitas.length === 1 ? 'una cita' : `${otrasCitas.length} citas`}: {otrasCitas.map(c => `${tipoLabel(c)} el ${c.fecha} a las ${c.hora}`).join(' · ')}. Revisa que no sea la misma.</span>
+                  </div>
+                )}
                 {!form.pacienteId && form.paciente && (
                   <div className="mt-2">
                     <label className="block text-xs font-semibold text-zinc-500 mb-1.5">Teléfono</label>
@@ -865,16 +942,16 @@ export default function AgendaPage() {
                   {TIPOS_CITA.map(t => (
                     <button key={t} onClick={() => { f('tipo', t); if (t !== 'Revisión') f('seguimiento', null) }}
                       className={`py-2.5 px-3 rounded-lg text-xs font-medium border text-left transition-all
-                        ${form.tipo===t ? 'bg-[#0B0E14] border-[#0B0E14] text-white' : 'border-zinc-200 text-zinc-500 hover:bg-zinc-100'}`}>
-                      {t}
+                        ${tipoBase(form.tipo)===t ? 'bg-[#0B0E14] border-[#0B0E14] text-white' : 'border-zinc-200 text-zinc-500 hover:bg-zinc-100'}`}>
+                      {t === 'Revisión' ? 'Seguimiento' : t}
                     </button>
                   ))}
                 </div>
                 {form.tipo === 'Revisión' && (
                   <div className="mt-3">
-                    <label className="block text-xs font-semibold text-zinc-500 mb-1.5">Seguimiento #</label>
+                    <label className="block text-xs font-semibold text-zinc-500 mb-1.5">¿Cuál seguimiento? (1 = al mes de la entrega · 2 = 3 meses · 3 = 6 meses)</label>
                     <div className="flex gap-2">
-                      {[1,2,3,4].map(n => (
+                      {[1,2,3].map(n => (
                         <button key={n} onClick={() => f('seguimiento', n)}
                           className={`flex-1 py-2 rounded-lg text-xs font-bold border transition-all
                             ${form.seguimiento===n ? 'bg-purple-600 border-purple-600 text-white' : 'border-zinc-200 text-zinc-500 hover:bg-zinc-100'}`}>
@@ -929,14 +1006,11 @@ export default function AgendaPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-500 mb-1.5">Estado</label>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(Object.entries(EC) as [EstadoCita, typeof EC[EstadoCita]][]).map(([estado, ec]) => (
-                    <button key={estado} onClick={() => f('estado', estado)}
-                      className={`py-1.5 rounded-lg text-[11px] font-semibold border transition-all
-                        ${form.estado===estado ? `${ec.bg} ${ec.text} border-current` : 'border-zinc-200 text-zinc-500 hover:bg-zinc-100'}`}>
-                      {ec.label}
-                    </button>
+                <label className="block text-xs font-semibold text-zinc-500 mb-1.5">¿Cómo nos contactó?</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {ORIGENES.map(o => (
+                    <button key={o} onClick={() => f('origen', form.origen === o ? '' : o)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${form.origen===o ? 'bg-[#0B0E14] border-[#0B0E14] text-white' : 'border-zinc-200 text-zinc-500 hover:bg-zinc-100'}`}>{o}</button>
                   ))}
                 </div>
               </div>

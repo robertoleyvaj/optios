@@ -2,6 +2,11 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.18.0 (15 dic 2026)
+- **Agenda nueva** (Etapa 2 de Seguimiento): vista de Día, Semana y **Mes**. Tipos de cita que sí se usan: Examen de la vista (dice si es primera vez o ya es paciente), Seguimiento 1/2/3 y Ajuste o garantía; los tipos viejos se muestran como Examen de la vista. "¿Cómo nos contactó?" (pasó, llamada, WhatsApp, Facebook/Instagram, web) y aviso si el paciente ya tiene otra cita pendiente.
+- Al tocar una cita: recorrido Agendada → Confirmada → Llegó → En consulta → Atendida y "¿Qué pasó?" (confirmó, llegó, no llegó, cambiar, cancelar). Al llegar: revisión de seguimiento (mini test: agudeza OD/OI/cerca y 4 preguntas; sugiere examen si sale mal), examen o venta con el paciente cargado. Al guardar el mini test ofrece agendar el siguiente seguimiento.
+- Historial de la cita con las llamadas, WhatsApp y mini tests de Seguimiento. Tarjeta "Seguimiento · esta semana" en la Agenda. Desde Seguimiento, "Cambiar día" abre la cita y "Se agendó" abre la cita nueva ya con el paciente. Requiere seguimiento_2_agenda.sql.
+
 ## v2.17.1 (15 dic 2026)
 - Seguimiento: las citas de examen dicen si es "Primera vez" o "Examen · ya es paciente" (según sus recetas), y avisan cuando el paciente tiene más de una cita en la semana (posible cita duplicada).
 

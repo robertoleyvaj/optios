@@ -191,7 +191,13 @@ function Hoja({ hoja, setHoja, sucursal, onListo }: { hoja: { modo: 'que' | 'tel
         clave: i.clave, tipo: i.tipo, paciente_id: i.paciente_id, cita_id: i.cita_id, resultado, sucursal: i.sucursal ?? sucursal, ...extra }) })
       const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Error')
       await onListo()
-      if (resultado === 'cambia' || resultado === 'agendo') window.location.href = '/dashboard/agenda'
+      if (resultado === 'cambia' && i.cita_id) window.location.href = `/dashboard/agenda?cita=${i.cita_id}&editar=1`
+      if (resultado === 'agendo') {
+        const q = new URLSearchParams({ nueva: '1', nombre: i.nombre, tel: i.telefono ?? '' })
+        if (i.paciente_id) q.set('paciente_id', i.paciente_id)
+        if (i.tipo === 'novino' && /seguimiento/i.test(i.sub)) { q.set('tipo', 'Revisión'); q.set('seguimiento', i.sub.replace(/\D/g, '') || '1') }
+        window.location.href = `/dashboard/agenda?${q}`
+      }
     } catch (e) { setErr(e instanceof Error ? e.message : 'Error'); setG(false) }
   }
   const Op = ({ r, Icono, t, s, onClick }: { r?: string; Icono: React.ElementType; t: string; s?: string; onClick?: () => void }) => (
@@ -232,7 +238,7 @@ function Hoja({ hoja, setHoja, sucursal, onListo }: { hoja: { modo: 'que' | 'tel
           </>}
           {paso === 2 && (esCita ? <>
             <Op r="confirmo" Icono={CalendarCheck} t="Confirmó su cita" s="En la Agenda queda Confirmada" />
-            <Op r="cambia" Icono={CalendarClock} t="Quiere cambiar el día" s="Se abre la Agenda para moverla" />
+            <Op r="cambia" Icono={CalendarClock} t="Quiere cambiar el día" s="Se abre su cita en la Agenda para moverla" />
             <Op r="cancela" Icono={CalendarX2} t="Cancela" s="En la Agenda queda Cancelada" />
           </> : <>
             <Op r="agendo" Icono={CalendarCheck} t="Se agendó" s="Se abre la Agenda para ponerle su cita" />

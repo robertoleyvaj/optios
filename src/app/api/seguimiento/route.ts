@@ -112,7 +112,7 @@ export async function GET(req: NextRequest) {
       const dobles = c.paciente_id ? citasPorPaciente.get(c.paciente_id) ?? 0 : 0
       const avisos = [!esSeg && yaEra ? `Ya es paciente (examen desde ${primerExamen.get(c.paciente_id!)})` : '', dobles > 1 ? `Tiene ${dobles} citas esta semana` : ''].filter(Boolean)
       items.push({ ...estado(clave, c.estado), clave, tipo: esSeg ? 'seg' : 'cita', grupo: esSeg ? 'seg' : 'cita', paciente_id: c.paciente_id, cita_id: c.id, ...datosCita(c),
-        fecha: c.fecha, hora: c.hora?.slice(0, 5) ?? null, detalle: esSeg ? `Seguimiento ${c.seguimiento}` : (yaEra ? 'Examen · ya es paciente' : 'Primera vez'), sub: c.notas?.slice(0, 80) || '',
+        fecha: c.fecha, hora: c.hora?.slice(0, 5) ?? null, detalle: esSeg ? `Seguimiento ${c.seguimiento}` : c.tipo === 'Ajuste o garantía' ? 'Ajuste o garantía' : (yaEra ? 'Examen · ya es paciente' : 'Primera vez'), sub: c.notas?.slice(0, 80) || '',
         numero_malo: !!c.paciente_id && malos.has(c.paciente_id), avisos })
     }
     for (const c of novino) {
