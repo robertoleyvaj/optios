@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useState, useEffect } from 'react'
 import { APP_VERSION_FULL, APP_BUILD_TITLE } from '@/lib/version'
 import { createClient } from '@/lib/supabase/client'
-import { CalendarClock,
+import { PhoneCall, CalendarClock,
   LayoutDashboard, ShoppingCart, Users, Package, FlaskConical,
   CalendarDays, FolderOpen, Settings,
   LogOut, Glasses, ChevronDown, Plus, Clock, Wallet, TrendingUp, Star, X, BarChart3, DollarSign, Briefcase, Palmtree, Store, Ticket, Globe, CalendarCheck,
@@ -67,6 +67,7 @@ const MENU_CORE: MenuItem[] = [
     subItems: [
       { href: '/dashboard/expedientes', label: 'Pacientes',           icon: FolderOpen },
       { href: '/dashboard/consulta',    label: 'Consultas en curso',  icon: Clock },
+      { href: '/dashboard/seguimiento', label: 'Seguimiento',         icon: PhoneCall },
     ],
   },
   { href: '/dashboard/laboratorio', label: 'Laboratorio', icon: FlaskConical,    key: 'laboratorio' },

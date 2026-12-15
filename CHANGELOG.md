@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.17.0 (15 dic 2026)
+- **Expedientes → Seguimiento** (Etapa 1): la lista de llamadas de la semana con avance "Llevas X de Y". Confirmar citas de primera vez y de seguimiento (desde la Agenda), quienes no llegaron a su cita, y revisión anual (pacientes cuyo último examen cumple años esta semana, incluye OptikSoft). "¿Qué pasó?" en dos pasos: contestó (confirmó / cambia / cancela, o se agendó / recordar en 3 meses / ya no) o no contestó (sonó o buzón → vuelve en 3 días; llamar después → día elegido; número equivocado → sale). A las 3 llamadas sin respuesta pasa a WhatsApp (administrador). Confirmar o cancelar aquí cambia la cita en la Agenda. Vendedoras ven solo su sucursal; el administrador las tres y WhatsApp con mensaje listo. Requiere seguimiento_1_tablas.sql.
+
 ## v2.16.1 (15 dic 2026)
 - Usuarios: al crear un usuario (o ponerle contraseña nueva) ahora sí se crea su acceso para iniciar sesión. Antes solo se guardaba la ficha y la contraseña se perdía, por eso los nuevos no podían entrar.
 
