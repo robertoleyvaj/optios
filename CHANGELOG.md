@@ -2,6 +2,10 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.20.0 (15 dic 2026)
+- **Equipo → Nómina (pre-nómina, vista previa)**: cada lunes muestra lo que toca pagar de la semana que terminó el domingo, calculado desde el checador: sueldo por días pagados, séptimo proporcional, prima dominical, descanso o festivo trabajado al doble, horas extra (solo si las incluyes; doble/triple), adicional semanal y tus ajustes (+ bono, − adelanto). Avisos de faltas, días sin salida y sueldo abajo del mínimo. El pago se sigue registrando en Pagos. Requiere nomina_1_prenomina.sql para guardar ajustes.
+- Asistencia: descanso "variable" en la ficha = el primer día sin marcas de la semana cuenta como su descanso (y ya no avisa "trabajó en su descanso").
+
 ## v2.19.1 (15 dic 2026)
 - Asistencia: tolerancia de 10 min también para horas de más (2 min de más ya no cuentan como extra); los días antes de la fecha de ingreso ya no salen como falta; minutos se muestran como "min".
 
