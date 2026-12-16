@@ -1226,10 +1226,11 @@ function VistaVendedor({ ordenes, sucursal, rol, onPrint, onUpdate, onProblema, 
             { label: 'En camino', n: enCamino.length, color: 'text-blue-600',    bg: 'bg-blue-50' },
             { label: 'Problema',  n: problemas.length,color: 'text-red-600',     bg: 'bg-red-50' },
           ].map(s => (
-            <div key={s.label} className={`${s.bg} rounded-lg px-3 py-2 text-center min-w-[60px]`}>
+            <button key={s.label} onClick={() => { if (s.label === 'Listas') document.getElementById('listos')?.scrollIntoView({ behavior: 'smooth' }) }}
+              className={`${s.bg} rounded-lg px-3 py-2 text-center min-w-[60px]`}>
               <p className={`text-xl font-bold ${s.color}`}>{s.n}</p>
               <p className="text-xs text-zinc-500 mt-0.5">{s.label}</p>
-            </div>
+            </button>
           ))}
         </div>
       </div>
@@ -1307,8 +1308,8 @@ function VistaVendedor({ ordenes, sucursal, rol, onPrint, onUpdate, onProblema, 
             )}
           </div>
 
-          {/* Columna derecha: Listos para entrega */}
-          <div className="space-y-3">
+          {/* Columna derecha: Listos para entrega (en celular va primero) */}
+          <div id="listos" className="space-y-3 order-first md:order-none scroll-mt-20">
             <div className="flex items-center gap-2 pb-1 border-b border-emerald-100">
               <p className="text-xs font-bold text-emerald-600 uppercase tracking-wide flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5" /> Listos para entrega

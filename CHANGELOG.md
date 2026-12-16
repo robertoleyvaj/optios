@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.21.1 (16 dic 2026)
+- Laboratorio en celular: "Listos para entrega" va primero (antes de En proceso) y el cuadro "Listas" lleva directo a esa sección.
+
 ## v2.21.0 (16 dic 2026)
 - **Mensajes de WhatsApp bien escritos**: nombre de pila con mayúscula inicial (no en MAYÚSCULAS), fecha "el viernes 18 de diciembre", hora "a las 4:30 de la tarde" y nombre de la óptica por sucursal. El sistema elige solo el mensaje según el caso.
 - **Laboratorio · lentes listos (solo administrador)**: días esperando con color (verde, amarillo al mes, rojo desde el día 50), botón Avisar / Recordar con el mensaje según la etapa (listos con o sin saldo, recordatorio a los 5 días, un mes, por vencer los 2 meses con fecha límite), "Avisar a N" de uno en uno y aviso de los que están por vencer. Cada aviso queda anotado.
