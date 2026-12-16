@@ -46,7 +46,7 @@ function mensaje(i: Item) {
   if (i.tipo === 'cita') return mensajeWhatsApp({ tipo: 'cita_primera', ...base, fecha: i.fecha, hora: i.hora })
   if (i.tipo === 'seg') return mensajeWhatsApp({ tipo: 'cita_seguimiento', ...base, fecha: i.fecha, hora: i.hora })
   if (i.tipo === 'novino') return mensajeWhatsApp({ tipo: 'no_vino', ...base })
-  if (i.tipo === 'nocompro') return mensajeWhatsApp({ tipo: 'cotizacion', ...base })
+  if (i.tipo === 'nocompro') return mensajeWhatsApp({ tipo: i.detalle === 'Cotizó' ? 'cotizacion' : 'examen_sin_compra', ...base })
   return mensajeWhatsApp({ tipo: 'revision_anual', ...base })
 }
 

@@ -2,6 +2,12 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.21.4 (16 dic 2026)
+- Encargos para Sergio también en Inventario. Monse (gerente) puede pedir y cancelar encargos; no ve montos ni gastos (la API no se los manda).
+
+## v2.21.3 (16 dic 2026)
+- Mensaje de cotizaciones: invitación a pasar con 10% de descuento si se decide esa semana. Nuevo mensaje para quien se examinó y no compró.
+
 ## v2.21.2 (16 dic 2026)
 - La gerente también tiene WhatsApp en Laboratorio (avisos de lentes listos) y en Seguimiento → No compraron (cotizaciones). El resto de los WhatsApp sigue siendo solo del administrador.
 

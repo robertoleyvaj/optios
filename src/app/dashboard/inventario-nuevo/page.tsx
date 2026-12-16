@@ -10,6 +10,7 @@ import Catalogo from './Productos'
 import { GENEROS, FORMAS, AROS, ETIQUETAS, tallaDeMedidas } from '@/lib/armazon-web'
 import { GAMAS } from '@/lib/precio-gama'
 import Etiquetas from './Etiquetas'
+import EncargosAdmin from '@/components/EncargosAdmin'
 
 // ─────────────────────────────────────────────────────────────
 // Inventario nuevo · Armazones (SKU por color)
@@ -151,6 +152,9 @@ function InventarioNuevo() {
           </a>}
         </div>
       </div>
+
+      {/* Encargos para Sergio (estuches, paños, etc.). Admin y gerente; la gerente no ve montos. */}
+      {esGestion && <EncargosAdmin />}
 
       {/* Celular: pestañas como botones en dos renglones (nada queda escondido a la derecha) */}
       <div className="flex flex-wrap sm:flex-nowrap gap-1.5 sm:gap-1 sm:border-b border-zinc-200 sm:overflow-x-auto">

@@ -29,11 +29,16 @@ export async function GET() {
       sb.from('gastos').select('id, fecha, concepto, categoria, monto, sucursal, metodo_pago, notas')
         .ilike('notas', `Registrado por ${g.usuario.nombre}%`).order('fecha', { ascending: false }).limit(15),
     ])
+    // La gerente (Monse) puede pedir y cancelar encargos, pero nunca ve montos ni gastos.
+    const ocultarMontos = g.usuario.rol === 'gerente'
+    const encargos = [...(pend.data ?? []), ...(hechos.data ?? [])]
     return NextResponse.json({
       ok: true,
-      encargos: [...(pend.data ?? []), ...(hechos.data ?? [])],
+      encargos: ocultarMontos
+        ? encargos.map(({ monto: _m, metodo_pago: _p, gasto_id: _g, ...resto }) => resto)
+        : encargos,
       sinTabla: !!pend.error,        // si aún no se corre el SQL de encargos
-      gastos: gastos.data ?? [],
+      gastos: ocultarMontos ? [] : (gastos.data ?? []),
     })
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : 'error' }, { status: 500 })

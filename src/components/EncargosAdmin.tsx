@@ -1,6 +1,7 @@
 'use client'
-// Finanzas: encargos para Sergio (Rob le pide comprar algo). Al comprarlo, Sergio registra
-// el gasto desde su app y se agrega solo a los egresos.
+// Encargos para Sergio. Se usa en Finanzas (admin) e Inventario (admin y gerente).
+// Al comprarlo, Sergio registra el gasto desde su app y se agrega solo a los egresos.
+// A la gerente la API no le manda montos: aquí solo se ve "Comprado" con la fecha.
 import { useEffect, useState } from 'react'
 import { ClipboardList, Plus, X } from 'lucide-react'
 import { SUCURSALES_RUTA, type Encargo } from '@/lib/ruta'
@@ -76,9 +77,9 @@ export default function EncargosAdmin({ onCambio }: { onCambio?: () => void }) {
             <div key={e.id} className="flex items-center justify-between gap-2 py-2">
               <div className="min-w-0">
                 <p className="text-sm text-zinc-500 truncate">{e.descripcion}</p>
-                <p className="text-[11px] text-zinc-400">Comprado {fechaCorta(e.comprado_at)} · {e.metodo_pago === 'transferencia' ? 'transferencia' : 'efectivo'}</p>
+                <p className="text-[11px] text-zinc-400">Comprado {fechaCorta(e.comprado_at)}{e.metodo_pago ? ` · ${e.metodo_pago === 'transferencia' ? 'transferencia' : 'efectivo'}` : ''}</p>
               </div>
-              <span className="text-sm font-semibold text-zinc-600 tabular-nums">${Number(e.monto ?? 0).toLocaleString('es-MX')}</span>
+              {e.monto != null && <span className="text-sm font-semibold text-zinc-600 tabular-nums">${Number(e.monto).toLocaleString('es-MX')}</span>}
             </div>
           ))}
         </div>
