@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.21.2 (16 dic 2026)
+- La gerente también tiene WhatsApp en Laboratorio (avisos de lentes listos) y en Seguimiento → No compraron (cotizaciones). El resto de los WhatsApp sigue siendo solo del administrador.
+
 ## v2.21.1 (16 dic 2026)
 - Laboratorio en celular: "Listos para entrega" va primero (antes de En proceso) y el cuadro "Listas" lleva directo a esa sección.
 

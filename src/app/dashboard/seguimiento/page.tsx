@@ -16,7 +16,7 @@ type Item = {
   fecha: string; hora: string | null; detalle: string; sub: string; numero_malo: boolean; avisos?: string[]
   est: 'pendiente' | 'hecho' | 'espera' | 'whatsapp'; txt: string; vuelve: string | null; historial: Hist[]
 }
-type Datos = { ok: boolean; error?: string; sinTablas?: boolean; hoy: string; lunes: string; domingo: string; esAdmin: boolean; items: Item[] }
+type Datos = { ok: boolean; error?: string; sinTablas?: boolean; hoy: string; lunes: string; domingo: string; esAdmin: boolean; esGerente?: boolean; items: Item[] }
 
 const SUCS = ['Baja Visión', '5 de Mayo', 'Plaza Laureles']
 const COLOR: Record<string, string> = { 'Baja Visión': '#1D9E75', '5 de Mayo': '#7F77DD', 'Plaza Laureles': '#D85A30' }
@@ -108,7 +108,7 @@ function Seguimiento() {
             <p className="text-[12.5px] text-zinc-400 px-0.5 mb-2">{sec.d}</p>
             {l.length > 0 && <div className="bg-white rounded-[22px] border border-[#EDEDEA] px-4 sm:px-5">
               {[...l].sort((a, b) => Number(a.est !== 'pendiente') - Number(b.est !== 'pendiente') || a.fecha.localeCompare(b.fecha) || (a.hora ?? '').localeCompare(b.hora ?? '')).map(i =>
-                <Fila key={i.clave} i={i} hoy={d.hoy} admin={d.esAdmin} abrir={m => setHoja({ modo: m, i })} />)}
+                <Fila key={i.clave} i={i} hoy={d.hoy} admin={d.esAdmin} gerente={!!d.esGerente} abrir={m => setHoja({ modo: m, i })} />)}
             </div>}
           </section>
         )
@@ -121,7 +121,7 @@ function Seguimiento() {
             <span className="flex items-center gap-1 text-red-600 font-semibold">{pasadas.filter(i => i.est === 'pendiente').length} pendientes<ChevronDown className={`w-4 h-4 transition-transform ${verPasadas ? 'rotate-180' : ''}`} /></span>
           </button>
           {verPasadas && <div className="mt-2 bg-white rounded-[22px] border border-[#EDEDEA] px-4 sm:px-5">
-            {pasadas.filter(i => i.est !== 'espera' && !(i.est === 'whatsapp' && !d.esAdmin)).map(i => <Fila key={i.clave} i={i} hoy={d.hoy} admin={d.esAdmin} abrir={m => setHoja({ modo: m, i })} />)}
+            {pasadas.filter(i => i.est !== 'espera' && !(i.est === 'whatsapp' && !d.esAdmin)).map(i => <Fila key={i.clave} i={i} hoy={d.hoy} admin={d.esAdmin} gerente={!!d.esGerente} abrir={m => setHoja({ modo: m, i })} />)}
           </div>}
         </section>
       )}
@@ -130,7 +130,7 @@ function Seguimiento() {
         <section className="mt-6">
           <h2 className="text-[16.5px] font-semibold px-0.5">Para WhatsApp <span className="text-[13px] font-normal text-zinc-400">· 3 llamadas sin respuesta</span></h2>
           <p className="text-[12.5px] text-zinc-400 px-0.5 mb-2">Ya no les salen a las vendedoras. Escríbeles tú.</p>
-          <div className="bg-white rounded-[22px] border border-[#EDEDEA] px-4 sm:px-5">{paraWA.map(i => <Fila key={i.clave} i={i} hoy={d.hoy} admin abrir={m => setHoja({ modo: m, i })} />)}</div>
+          <div className="bg-white rounded-[22px] border border-[#EDEDEA] px-4 sm:px-5">{paraWA.map(i => <Fila key={i.clave} i={i} hoy={d.hoy} admin gerente={false} abrir={m => setHoja({ modo: m, i })} />)}</div>
         </section>
       )}
 
@@ -141,7 +141,9 @@ function Seguimiento() {
   )
 }
 
-function Fila({ i, hoy, admin, abrir }: { i: Item; hoy: string; admin: boolean; abrir: (m: 'que' | 'tel' | 'wa') => void }) {
+function Fila({ i, hoy, admin, gerente, abrir }: { i: Item; hoy: string; admin: boolean; gerente: boolean; abrir: (m: 'que' | 'tel' | 'wa') => void }) {
+  // WhatsApp: el administrador en todo; la gerente solo en cotizaciones (No compraron)
+  const puedeWA = admin || (gerente && i.tipo === 'nocompro')
   const hecho = i.est === 'hecho'
   const intentos = i.historial.filter(h => h.canal === 'llamada' && (h.resultado === 'sono' || h.resultado === 'buzon')).length
   return (
@@ -168,7 +170,7 @@ function Fila({ i, hoy, admin, abrir }: { i: Item; hoy: string; admin: boolean; 
       </div>
       <div className="col-span-2 md:col-span-1 flex items-center gap-1.5 md:justify-end">
         {hecho ? <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800"><Check className="w-3.5 h-3.5" />{RES[i.txt] ?? i.txt}</span> : <>
-          {admin && <button onClick={() => abrir('wa')} aria-label="WhatsApp" className="h-9 px-3 rounded-xl bg-[#1F9D55] text-white inline-flex items-center gap-1.5 text-[13px] font-semibold"><MessageCircle className="w-4 h-4" /><span className="hidden lg:inline">WhatsApp</span></button>}
+          {puedeWA && <button onClick={() => abrir('wa')} aria-label="WhatsApp" className="h-9 px-3 rounded-xl bg-[#1F9D55] text-white inline-flex items-center gap-1.5 text-[13px] font-semibold"><MessageCircle className="w-4 h-4" /><span className="hidden lg:inline">WhatsApp</span></button>}
           <button onClick={() => abrir('tel')} className="h-9 px-3 rounded-xl border border-zinc-200 bg-white inline-flex items-center gap-1.5 text-[13px] font-semibold"><Phone className="w-4 h-4" />Llamar</button>
           <button onClick={() => abrir('que')} className="h-9 px-3.5 rounded-xl bg-zinc-900 text-white text-[13px] font-semibold">¿Qué pasó?</button>
         </>}

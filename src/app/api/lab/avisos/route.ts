@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { requireRol, ADMIN } from '@/lib/auth-api'
+import { requireRol, GESTION } from '@/lib/auth-api'
 
 export const dynamic = 'force-dynamic'
 
-// Avisos de "lentes listos" por WhatsApp (solo administrador).
+// Avisos de "lentes listos" por WhatsApp (administrador y gerente).
 // GET  ?ids=<orden_id,orden_id,…>  → saldo de cada venta y los avisos ya mandados
 // POST { orden_id, etapa, sucursal } → anota que se mandó el aviso
 export async function GET(req: NextRequest) {
-  const g = await requireRol(ADMIN); if (!g.ok) return g.res
+  const g = await requireRol(GESTION); if (!g.ok) return g.res
   const ids = (req.nextUrl.searchParams.get('ids') ?? '').split(',').filter(x => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 200)
   if (!ids.length) return NextResponse.json({ ok: true, ordenes: {} })
   const sb = createAdminClient()
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const g = await requireRol(ADMIN); if (!g.ok) return g.res
+  const g = await requireRol(GESTION); if (!g.ok) return g.res
   const b = await req.json() as Record<string, unknown>
   const id = String(b.orden_id ?? '')
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ ok: false, error: 'Orden no válida' }, { status: 400 })

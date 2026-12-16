@@ -927,7 +927,7 @@ function VistaVendedor({ ordenes, sucursal, rol, onPrint, onUpdate, onProblema, 
 
   // ── Avisos de lentes listos por WhatsApp (solo administrador) ──
   type InfoAviso = { saldo: number; paciente_id: string | null; avisos: { etapa: string; fecha: string }[] }
-  const esAdminLab = rol === 'administrador'
+  const esAdminLab = rol === 'administrador' || rol === 'gerente'   // avisos por WhatsApp: administrador y gerente
   const [avisos, setAvisos] = useState<Record<string, InfoAviso>>({})
   const [waAbierto, setWaAbierto] = useState<{ o: OrdenLab; tanda: boolean } | null>(null)
   const idsListos = listos.map(o => o.supabaseId).filter(Boolean).join(',')

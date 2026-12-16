@@ -159,7 +159,7 @@ export async function GET(req: NextRequest) {
       items.push({ ...e, clave, tipo: 'nocompro', grupo: 'nocompro', paciente_id: pid, cita_id: null, nombre: p.nombre || 'Sin nombre', telefono: p.telefono,
         sucursal: p.sucursal, fecha, hora: null, detalle: 'Se examinó', sub: `Examen ${fecha} sin compra`, numero_malo: malos.has(pid) })
     }
-    return NextResponse.json({ ok: true, hoy, lunes, domingo, sucursal, esAdmin, items })
+    return NextResponse.json({ ok: true, hoy, lunes, domingo, sucursal, esAdmin, esGerente: g.usuario.rol === 'gerente', items })
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : 'error' }, { status: 500 })
   }
@@ -175,7 +175,7 @@ export async function POST(req: NextRequest) {
     if (!RESULTADOS.has(resultado)) return NextResponse.json({ ok: false, error: 'Resultado no válido' }, { status: 400 })
     if (!['cita', 'seg', 'novino', 'anual', 'nocompro', 'lab'].includes(tipo) || !/^(cita|novino|anual|cotizo|examen|lab):/.test(clave)) return NextResponse.json({ ok: false, error: 'Pendiente no válido' }, { status: 400 })
     const canal = resultado === 'wa' ? 'whatsapp' : 'llamada'
-    if (canal === 'whatsapp' && g.usuario.rol !== 'administrador') return NextResponse.json({ ok: false, error: 'Solo la administración manda WhatsApp' }, { status: 403 })
+    if (canal === 'whatsapp' && !(g.usuario.rol === 'administrador' || (g.usuario.rol === 'gerente' && tipo === 'nocompro'))) return NextResponse.json({ ok: false, error: 'No tienes permiso para mandar WhatsApp aquí' }, { status: 403 })
     const hoy = hoyTJ()
     let volver: string | null = null
     if (NO_CONTESTO.has(resultado)) volver = sumar(hoy, 3)
