@@ -54,11 +54,25 @@ export async function GET(req: NextRequest) {
       sb.rpc('seg_revision_anual', { p_ini: sumar(lunes, -21), p_fin: sumar(lunes, -1) }),
     ])
     if (aR.error) return NextResponse.json({ ok: false, sinTablas: true, error: aR.error.message })
-    const anuales = [...((aR.data ?? []) as { paciente_id: string; ultima: string; aniversario: string }[]).map(x => ({ ...x, pasada: false })),
-      ...((pR.data ?? []) as { paciente_id: string; ultima: string; aniversario: string }[]).map(x => ({ ...x, pasada: true }))]
+    type Anual = { paciente_id: string; ultima: string; aniversario: string; origen?: string }
+    const anuales = [...((aR.data ?? []) as Anual[]).map(x => ({ ...x, pasada: false })),
+      ...((pR.data ?? []) as Anual[]).map(x => ({ ...x, pasada: true }))]
+
+    // 2b) No compraron: cotizaciones y exámenes de los últimos 30 días sin compra real después
+    const desdeNC = sumar(hoy, -30) + 'T00:00:00-08:00', hastaNC = sumar(hoy, -1) + 'T23:59:59-08:00'
+    const [cotR, recR, realR] = await Promise.all([
+      sb.from('ventas').select('id, folio, paciente_id, paciente_nombre, paciente_telefono, sucursal, total, created_at')
+        .eq('es_cotizacion', true).neq('estado', 'cancelada').gte('created_at', desdeNC).lte('created_at', hastaNC).limit(500),
+      sb.from('recetas').select('paciente_id, fecha').gte('fecha', sumar(hoy, -30)).lte('fecha', sumar(hoy, -1)).not('paciente_id', 'is', null).limit(1000),
+      sb.from('ventas').select('paciente_id, created_at').eq('es_cotizacion', false).neq('estado', 'cancelada').gte('created_at', desdeNC).not('paciente_id', 'is', null).limit(2000),
+    ])
+    const compraDespues = (pid: string | null, desde: string) => !!pid && (realR.data ?? []).some(v => v.paciente_id === pid && v.created_at.slice(0, 10) >= desde.slice(0, 10))
+    const cotizaciones = (cotR.data ?? []).filter(c => !compraDespues(c.paciente_id, c.created_at) && (!sucursal || c.sucursal === sucursal))
+    const conCot = new Set(cotizaciones.map(c => c.paciente_id).filter(Boolean))
+    const examenesSinCompra = [...new Map((recR.data ?? []).filter(r => !conCot.has(r.paciente_id) && !compraDespues(r.paciente_id, String(r.fecha))).map(r => [r.paciente_id as string, String(r.fecha).slice(0, 10)])).entries()]
 
     // Datos de los pacientes (nombre, teléfono, sucursal)
-    const ids = [...new Set([...anuales.map(a => a.paciente_id), ...citas.map(c => c.paciente_id), ...novino.map(c => c.paciente_id)].filter(Boolean) as string[])]
+    const ids = [...new Set([...anuales.map(a => a.paciente_id), ...citas.map(c => c.paciente_id), ...novino.map(c => c.paciente_id), ...examenesSinCompra.map(e => e[0])].filter(Boolean) as string[])]
     const pac = new Map<string, { nombre: string; telefono: string | null; sucursal: string | null }>()
     for (let i = 0; i < ids.length; i += 300) {
       const { data } = await sb.from('pacientes').select('id, nombre, apellido, telefono, sucursal_principal').in('id', ids.slice(i, i + 300))
@@ -128,7 +142,22 @@ export async function GET(req: NextRequest) {
       const e = estado(clave)
       if (a.pasada && e.est === 'hecho') continue   // de semanas pasadas solo lo que quedó pendiente
       items.push({ ...e, clave, tipo: 'anual', grupo: a.pasada ? 'pasada' : 'anual', paciente_id: a.paciente_id, cita_id: null, nombre: p.nombre || 'Sin nombre', telefono: p.telefono, sucursal: p.sucursal,
-        fecha: a.aniversario, hora: null, detalle: 'Revisión anual', sub: `Último examen ${a.ultima}`, numero_malo: false })
+        fecha: a.aniversario, hora: null, detalle: 'Revisión anual', sub: a.origen === 'examen' ? `Último examen ${a.ultima} (OptikSoft)` : `Última compra de lentes ${a.ultima}`, numero_malo: false })
+    }
+    for (const c of cotizaciones) {
+      const p = c.paciente_id ? pac.get(c.paciente_id) : undefined
+      const clave = `cotizo:${c.id}`, e = estado(clave)
+      if (excluidos.has(c.paciente_id ?? '')) continue
+      items.push({ ...e, clave, tipo: 'nocompro', grupo: 'nocompro', paciente_id: c.paciente_id, cita_id: null, nombre: p?.nombre || c.paciente_nombre || 'Sin nombre',
+        telefono: p?.telefono || c.paciente_telefono, sucursal: c.sucursal, fecha: c.created_at.slice(0, 10), hora: null, detalle: 'Cotizó',
+        sub: `Cotización ${c.folio ?? ''} por $${Number(c.total ?? 0).toLocaleString('es-MX')}`, numero_malo: !!c.paciente_id && malos.has(c.paciente_id) })
+    }
+    for (const [pid, fecha] of examenesSinCompra) {
+      const p = pac.get(pid); if (!p || excluidos.has(pid)) continue
+      if (sucursal && p.sucursal !== sucursal) continue
+      const clave = `examen:${pid}:${fecha}`, e = estado(clave)
+      items.push({ ...e, clave, tipo: 'nocompro', grupo: 'nocompro', paciente_id: pid, cita_id: null, nombre: p.nombre || 'Sin nombre', telefono: p.telefono,
+        sucursal: p.sucursal, fecha, hora: null, detalle: 'Se examinó', sub: `Examen ${fecha} sin compra`, numero_malo: malos.has(pid) })
     }
     return NextResponse.json({ ok: true, hoy, lunes, domingo, sucursal, esAdmin, items })
   } catch (e) {
@@ -144,7 +173,7 @@ export async function POST(req: NextRequest) {
     const sb = createAdminClient()
     const resultado = String(b.resultado ?? ''), tipo = String(b.tipo ?? ''), clave = String(b.clave ?? '')
     if (!RESULTADOS.has(resultado)) return NextResponse.json({ ok: false, error: 'Resultado no válido' }, { status: 400 })
-    if (!['cita', 'seg', 'novino', 'anual'].includes(tipo) || !/^(cita|novino|anual):/.test(clave)) return NextResponse.json({ ok: false, error: 'Pendiente no válido' }, { status: 400 })
+    if (!['cita', 'seg', 'novino', 'anual', 'nocompro', 'lab'].includes(tipo) || !/^(cita|novino|anual|cotizo|examen|lab):/.test(clave)) return NextResponse.json({ ok: false, error: 'Pendiente no válido' }, { status: 400 })
     const canal = resultado === 'wa' ? 'whatsapp' : 'llamada'
     if (canal === 'whatsapp' && g.usuario.rol !== 'administrador') return NextResponse.json({ ok: false, error: 'Solo la administración manda WhatsApp' }, { status: 403 })
     const hoy = hoyTJ()

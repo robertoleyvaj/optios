@@ -7,11 +7,11 @@ import Link from 'next/link'
 import { Loader2, Phone, MessageCircle, Check, ChevronRight, ChevronDown, X, CalendarCheck, CalendarX2, CalendarClock, Ban, PhoneOff, Voicemail, Clock, TriangleAlert, ArrowLeft } from 'lucide-react'
 import RequireRol from '@/components/RequireRol'
 import { getSucursalActual, getUsuarioLocal } from '@/lib/session'
-import { SUCURSAL_CONFIG } from '@/lib/sucursales'
+import { mensajeWhatsApp, enlaceWhatsApp } from '@/lib/mensajes'
 
 type Hist = { canal: string; resultado: string; fecha: string; quien: string | null; nota: string | null; volver_el: string | null }
 type Item = {
-  clave: string; tipo: 'cita' | 'seg' | 'novino' | 'anual'; grupo: 'cita' | 'seg' | 'anual' | 'pasada'
+  clave: string; tipo: 'cita' | 'seg' | 'novino' | 'anual' | 'nocompro'; grupo: 'cita' | 'seg' | 'anual' | 'pasada' | 'nocompro'
   paciente_id: string | null; cita_id: string | null; nombre: string; telefono: string | null; sucursal: string | null
   fecha: string; hora: string | null; detalle: string; sub: string; numero_malo: boolean; avisos?: string[]
   est: 'pendiente' | 'hecho' | 'espera' | 'whatsapp'; txt: string; vuelve: string | null; historial: Hist[]
@@ -28,7 +28,6 @@ const ini = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x
 const soloDig = (t: string | null) => (t ?? '').replace(/\D/g, '')
 const telTxt = (t: string | null) => { const d = soloDig(t).slice(-10); return d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : (t ?? 'Sin teléfono') }
 const telLink = (t: string | null) => { const d = soloDig(t); return d.length === 10 ? `+52${d}` : d.length > 10 ? `+${d}` : d }
-const waNum = (t: string | null) => { const d = soloDig(t); return d.length === 10 ? `52${d}` : d }
 
 const RES: Record<string, string> = {
   confirmo: 'Confirmó', cambia: 'Cambió de día', cancela: 'Canceló', agendo: 'Se agendó', pospone: 'Recordar más adelante', yano: 'Ya no',
@@ -38,17 +37,17 @@ const RES: Record<string, string> = {
 const SECCIONES: { k: Item['grupo']; t: string; d: string }[] = [
   { k: 'cita', t: 'Confirmar citas', d: 'Citas de examen de esta semana en la Agenda (primera vez o pacientes que regresan)' },
   { k: 'seg', t: 'Seguimientos', d: 'Citas de seguimiento de esta semana y quienes no llegaron a la suya' },
-  { k: 'anual', t: 'Revisión anual', d: 'Se cumple un año (o más) de su último examen esta semana' },
+  { k: 'anual', t: 'Revisión anual', d: 'Se cumple un año de su última compra de lentes (o de su examen, si viene de OptikSoft)' },
+  { k: 'nocompro', t: 'No compraron', d: 'Cotizaron o se examinaron en los últimos 30 días y todavía no compran' },
 ]
 
 function mensaje(i: Item) {
-  const n = i.nombre.split(/\s+/)[0] || ''
-  const optica = SUCURSAL_CONFIG[i.sucursal ?? '']?.nombreLinea1 ?? 'la óptica'
-  const cuando = `${fDia(i.fecha, '').toLowerCase()}${i.hora ? ` a las ${i.hora}` : ''}`
-  if (i.tipo === 'cita') return `Hola ${n}, te esperamos el ${cuando} en ${optica}. ¿Nos confirmas?`
-  if (i.tipo === 'seg') return `Hola ${n}, ¿cómo te has sentido con tus lentes nuevos? El ${cuando} es tu revisión, ¡te esperamos en ${optica}!`
-  if (i.tipo === 'novino') return `Hola ${n}, te extrañamos en tu revisión. ¿Qué día te acomoda venir a ${optica}?`
-  return `Hola ${n}, ¡ya pasó un año! Es buen momento para revisar tu vista. ¿Te apartamos un espacio esta semana en ${optica}?`
+  const base = { nombre: i.nombre, sucursal: i.sucursal }
+  if (i.tipo === 'cita') return mensajeWhatsApp({ tipo: 'cita_primera', ...base, fecha: i.fecha, hora: i.hora })
+  if (i.tipo === 'seg') return mensajeWhatsApp({ tipo: 'cita_seguimiento', ...base, fecha: i.fecha, hora: i.hora })
+  if (i.tipo === 'novino') return mensajeWhatsApp({ tipo: 'no_vino', ...base })
+  if (i.tipo === 'nocompro') return mensajeWhatsApp({ tipo: 'cotizacion', ...base })
+  return mensajeWhatsApp({ tipo: 'revision_anual', ...base })
 }
 
 export default function SeguimientoPage() {
@@ -72,7 +71,7 @@ function Seguimiento() {
   if (!d) return <div className="py-20 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-zinc-400" /></div>
   if (!d.ok) return <p className="m-4 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-[13px] text-amber-800">{d.sinTablas ? 'Falta correr seguimiento_1_tablas.sql en Supabase.' : d.error}</p>
 
-  const semana = items.filter(i => i.grupo !== 'pasada')
+  const semana = items.filter(i => i.grupo !== 'pasada' && i.grupo !== 'nocompro')
   const resueltos = semana.filter(i => i.est === 'hecho' || i.est === 'whatsapp').length
   const pasadas = items.filter(i => i.grupo === 'pasada' && i.est !== 'hecho')
   const paraWA = items.filter(i => i.est === 'whatsapp')
@@ -226,7 +225,7 @@ function Hoja({ hoja, setHoja, sucursal, onListo }: { hoja: { modo: 'que' | 'tel
         {hoja.modo === 'wa' && <>
           <div className="mt-3 rounded-2xl bg-[#E7F8EE] px-4 py-3 text-[14px] leading-relaxed text-[#14532D]">{mensaje(i)}</div>
           <p className="text-[12.5px] text-zinc-400 mt-2">Se abre WhatsApp en la conversación con este mensaje ya escrito. Puedes cambiarlo antes de enviarlo.</p>
-          <a href={`https://wa.me/${waNum(i.telefono)}?text=${encodeURIComponent(mensaje(i))}`} target="_blank" rel="noreferrer"
+          <a href={enlaceWhatsApp(i.telefono, mensaje(i))} target="_blank" rel="noreferrer"
             onClick={() => registrar('wa')} className="w-full mt-3 flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#1F9D55] text-white text-[15px] font-bold"><MessageCircle className="w-4 h-4" />Abrir WhatsApp</a>
         </>}
 

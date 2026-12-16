@@ -8,12 +8,13 @@ import {
   Plus, Search, X, Save, Filter,
   Clock, CheckCircle2, AlertTriangle, Truck,
   Package, Eye, Phone, Calendar, FileText,
-  Printer, Link2, User,
+  Printer, Link2, User, MessageCircle,
 } from 'lucide-react'
 import { SUCURSAL_CONFIG } from '@/lib/sucursales'
 import { getSucursalActual, getSucursalFiltro, normalizarSucursal } from '@/lib/session'
 import { hoyLocal, hoyMasDias } from '@/lib/fecha'
 import { textoOjo } from '@/lib/graduacion'
+import { mensajeWhatsApp, enlaceWhatsApp, etapaLab } from '@/lib/mensajes'
 
 // ─────────────────────────────────────────
 // Tipos
@@ -924,6 +925,35 @@ function VistaVendedor({ ordenes, sucursal, rol, onPrint, onUpdate, onProblema, 
   const problemas = pendientes.filter(o => o.estado === 'problema')
   const entregadas = pendientes.filter(o => o.estado === 'entregado')   // solo aparecen al buscar
 
+  // ── Avisos de lentes listos por WhatsApp (solo administrador) ──
+  type InfoAviso = { saldo: number; paciente_id: string | null; avisos: { etapa: string; fecha: string }[] }
+  const esAdminLab = rol === 'administrador'
+  const [avisos, setAvisos] = useState<Record<string, InfoAviso>>({})
+  const [waAbierto, setWaAbierto] = useState<{ o: OrdenLab; tanda: boolean } | null>(null)
+  const idsListos = listos.map(o => o.supabaseId).filter(Boolean).join(',')
+  useEffect(() => {
+    if (!esAdminLab || !idsListos) return
+    fetch(`/api/lab/avisos?ids=${idsListos}`).then(r => r.json()).then(j => { if (j.ok) setAvisos(j.ordenes) }).catch(() => {})
+  }, [esAdminLab, idsListos])
+  const diasListo = (o: OrdenLab) => {
+    const desde = o.fechaVerificacion || o.fechaIngreso
+    return desde ? Math.max(0, Math.floor((new Date(hoyLocal() + 'T12:00:00').getTime() - new Date(desde.slice(0, 10) + 'T12:00:00').getTime()) / 864e5)) : 0
+  }
+  const etapaDe = (o: OrdenLab) => etapaLab(diasListo(o))
+  const yaAvisado = (o: OrdenLab) => (avisos[o.supabaseId]?.avisos ?? []).some(a => a.etapa === etapaDe(o))
+  const porAvisar = esAdminLab ? listos.filter(o => o.telefono && !yaAvisado(o)) : []
+  const porVencer = esAdminLab ? listos.filter(o => diasListo(o) >= 50) : []
+  const textoAviso = (o: OrdenLab) => {
+    const e = etapaDe(o), limite = (() => { const d = new Date((o.fechaVerificacion || o.fechaIngreso).slice(0, 10) + 'T12:00:00'); d.setDate(d.getDate() + 60); return d.toLocaleDateString('en-CA') })()
+    return mensajeWhatsApp({ tipo: e, nombre: o.paciente, sucursal: o.sucursal, saldo: avisos[o.supabaseId]?.saldo ?? 0, limite })
+  }
+  const marcarAviso = (o: OrdenLab) => {
+    const etapa = etapaDe(o)
+    setAvisos(prev => ({ ...prev, [o.supabaseId]: { ...(prev[o.supabaseId] ?? { saldo: 0, paciente_id: null, avisos: [] }), avisos: [...(prev[o.supabaseId]?.avisos ?? []), { etapa, fecha: new Date().toISOString() }] } }))
+    fetch('/api/lab/avisos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orden_id: o.supabaseId, etapa, sucursal: o.sucursal, paciente_id: avisos[o.supabaseId]?.paciente_id ?? null }) }).catch(() => {})
+  }
+  const ETAPA_TXT: Record<string, string> = { lab_listo: 'Aviso de listos', lab_recordar: 'Recordatorio', lab_mes: 'Aviso de un mes', lab_vence: 'Aviso de 2 meses' }
+
   const EntregaCard = ({ o }: { o: OrdenLab }) => {
     const [showProblema, setShowProblema] = useState(false)
     const [motivoInput, setMotivoInput]   = useState('')
@@ -1104,6 +1134,22 @@ function VistaVendedor({ ordenes, sucursal, rol, onPrint, onUpdate, onProblema, 
             </div>
           )}
 
+          {o.estado === 'listo' && esAdminLab && (() => {
+            const dias = diasListo(o), ult = (avisos[o.supabaseId]?.avisos ?? []).slice(-1)[0]
+            const color = dias >= 50 ? 'bg-red-50 text-red-700' : dias >= 30 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'
+            return (
+              <div className="flex items-center justify-between gap-2" onClick={e => e.stopPropagation()}>
+                <span className="min-w-0">
+                  <span className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${color}`}>{dias === 0 ? 'Listo hoy' : `${dias} día${dias > 1 ? 's' : ''} esperando`}{dias >= 50 ? ' · por vencer 2 meses' : dias >= 30 ? ' · más de un mes' : ''}</span>
+                  {ult && <span className="block text-[11px] text-zinc-400 mt-0.5">{ETAPA_TXT[ult.etapa] ?? 'Avisado'} · {new Date(ult.fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</span>}
+                </span>
+                {o.telefono ? <button onClick={() => setWaAbierto({ o, tanda: false })} className="flex-none inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1F9D55] text-white text-xs font-bold">
+                  <MessageCircle className="w-3.5 h-3.5" />{!ult ? 'Avisar' : yaAvisado(o) ? 'Avisado' : 'Recordar'}</button>
+                  : <span className="text-[11px] text-zinc-400">Sin teléfono</span>}
+              </div>
+            )
+          })()}
+
           {o.estado === 'listo' && (
             <div className="flex flex-col gap-1.5">
               {/* Aviso y candado de costo: solo admin. Gerente/vendedor entregan sin ver costos */}
@@ -1268,12 +1314,41 @@ function VistaVendedor({ ordenes, sucursal, rol, onPrint, onUpdate, onProblema, 
                 <CheckCircle2 className="w-3.5 h-3.5" /> Listos para entrega
               </p>
               <span className="text-xs font-bold text-emerald-400">· {listos.length}</span>
+              {porAvisar.length > 0 && (
+                <button onClick={() => setWaAbierto({ o: porAvisar[0], tanda: true })} className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1F9D55] text-white text-[11px] font-bold">
+                  <MessageCircle className="w-3 h-3" />Avisar a {porAvisar.length}</button>
+              )}
             </div>
+            {porVencer.length > 0 && (
+              <p className="text-xs font-semibold text-red-700 bg-red-50 rounded-lg px-3 py-2">{porVencer.length} {porVencer.length === 1 ? 'par de lentes está' : 'pares de lentes están'} por cumplir los 2 meses de plazo.</p>
+            )}
 
             {listos.length > 0
               ? listos.map(o => <EntregaCard key={o.id} o={o} />)
               : <p className="text-xs text-zinc-400 text-center py-8">Sin lentes listos aún</p>
             }
+            {waAbierto && (() => {
+              const o = waAbierto.o, texto = textoAviso(o)
+              const siguiente = () => {
+                const resto = porAvisar.filter(x => x.supabaseId !== o.supabaseId)
+                setWaAbierto(waAbierto.tanda && resto.length ? { o: resto[0], tanda: true } : null)
+              }
+              return (
+                <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true">
+                  <button aria-label="Cerrar" onClick={() => setWaAbierto(null)} className="absolute inset-0 bg-black/30" />
+                  <div className="relative w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl p-5" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)' }}>
+                    <button onClick={() => setWaAbierto(null)} aria-label="Cerrar" className="absolute right-4 top-4 text-zinc-400"><X className="w-5 h-5" /></button>
+                    <p className="text-[12px] text-zinc-400">{waAbierto.tanda ? `Avisos pendientes · quedan ${porAvisar.length}` : `WhatsApp a ${o.telefono}`}</p>
+                    <p className="text-[18px] font-bold pr-8">{o.paciente}</p>
+                    <p className="text-[12px] text-zinc-400">{o.folio} · {o.sucursal} · {diasListo(o)} días esperando</p>
+                    <div className="mt-3 rounded-2xl bg-[#E7F8EE] px-4 py-3 text-[14px] leading-relaxed text-[#14532D]">{texto}</div>
+                    <a href={enlaceWhatsApp(o.telefono, texto)} target="_blank" rel="noreferrer" onClick={() => { marcarAviso(o); siguiente() }}
+                      className="w-full mt-3 flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#1F9D55] text-white text-[15px] font-bold"><MessageCircle className="w-4 h-4" />Abrir WhatsApp</a>
+                    {waAbierto.tanda && <button onClick={siguiente} className="w-full mt-2 py-2.5 rounded-2xl text-[13.5px] text-zinc-500">Saltar a este</button>}
+                  </div>
+                </div>
+              )
+            })()}
           </div>
 
         </div>

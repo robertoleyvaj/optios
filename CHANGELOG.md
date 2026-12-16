@@ -2,6 +2,11 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.21.0 (16 dic 2026)
+- **Mensajes de WhatsApp bien escritos**: nombre de pila con mayúscula inicial (no en MAYÚSCULAS), fecha "el viernes 18 de diciembre", hora "a las 4:30 de la tarde" y nombre de la óptica por sucursal. El sistema elige solo el mensaje según el caso.
+- **Laboratorio · lentes listos (solo administrador)**: días esperando con color (verde, amarillo al mes, rojo desde el día 50), botón Avisar / Recordar con el mensaje según la etapa (listos con o sin saldo, recordatorio a los 5 días, un mes, por vencer los 2 meses con fecha límite), "Avisar a N" de uno en uno y aviso de los que están por vencer. Cada aviso queda anotado.
+- **Seguimiento**: la revisión anual cuenta desde la última compra real de lentes o micas (venta con orden de laboratorio, sin cotizaciones, accesorios ni garantías); los pacientes de OptikSoft, desde su último examen. Nueva sección **No compraron** (cotizaron o se examinaron en los últimos 30 días sin compra) con su propio mensaje. Requiere seguimiento_3_compras_y_avisos.sql.
+
 ## v2.20.0 (15 dic 2026)
 - **Equipo → Nómina (pre-nómina, vista previa)**: cada lunes muestra lo que toca pagar de la semana que terminó el domingo, calculado desde el checador: sueldo por días pagados, séptimo proporcional, prima dominical, descanso o festivo trabajado al doble, horas extra (solo si las incluyes; doble/triple), adicional semanal y tus ajustes (+ bono, − adelanto). Avisos de faltas, días sin salida y sueldo abajo del mínimo. El pago se sigue registrando en Pagos. Requiere nomina_1_prenomina.sql para guardar ajustes.
 - Asistencia: descanso "variable" en la ficha = el primer día sin marcas de la semana cuenta como su descanso (y ya no avisa "trabajó en su descanso").
