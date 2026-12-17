@@ -8,12 +8,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   FlaskConical, Truck, CheckCircle2, Eye, AlertTriangle, Phone, PhoneOff, MessageCircle,
-  CalendarDays, StickyNote, Clock, X, Package, Plus, Search, Send, Bell, Printer, Check, Archive,
+  CalendarDays, StickyNote, Clock, X, Package, Plus, Search, Send, Bell, Printer, Check, Archive, Copy,
 } from 'lucide-react'
 import type { OrdenLab } from './tipos'
 import type { EventoLab, InfoOrdenLab } from '@/lib/lab-contactos'
 import { hoyLocal, fechaLocal } from '@/lib/fecha'
 import { mensajeWhatsApp, enlaceWhatsApp } from '@/lib/mensajes'
+import { leerTelefono, telefonoTexto, nombreLada, numeroInternacional } from '@/lib/telefono'
 import { getSucursalActual, getUsuarioLocal } from '@/lib/session'
 import {
   FORMAS_PAGO_ABONO, leerVentaParaAbono, montoEnPesos, registrarAbonoVenta,
@@ -30,13 +31,14 @@ type Props = {
   onNuevaOrden: () => void
 }
 
-type Etapa = 'lab' | 'transito' | 'revisar' | 'listos' | 'retrasos'
+type Etapa = 'enviar' | 'lab' | 'transito' | 'revisar' | 'listos' | 'retrasos'
 type GrupoListo = 'sin' | 'visita' | 'espera'
 type Resultado = 'visita' | 'avisado' | 'sin_respuesta' | 'tel_incorrecto'
 type Modal =
   | { tipo: 'wa'; cola: OrdenLab[]; i: number }
   | { tipo: 'entrega'; o: OrdenLab }
   | { tipo: 'incidencia'; o: OrdenLab }
+  | { tipo: 'llamar'; o: OrdenLab }
   | null
 
 const PLAZO = 60
@@ -55,8 +57,7 @@ const fl = (s: string) => { const d = aFecha(s); return `${DIA[d.getUTCDay()]} $
 const dia = (s: string) => { const d = aFecha(s); return `${DIA[d.getUTCDay()]} ${d.getUTCDate()} ${MES[d.getUTCMonth()]}` }
 const proximoSabado = (hoy: string) => { const d = aFecha(hoy).getUTCDay(); return sumarDias(hoy, ((6 - d + 7) % 7) || 7) }
 const $$ = (n: number) => '$' + Number(n).toLocaleString('es-MX', { maximumFractionDigits: 2 })
-const telValido = (t: string) => (t ?? '').replace(/\D/g, '').length === 10
-const telFmt = (t: string) => { const d = (t ?? '').replace(/\D/g, ''); return d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : t }
+const telValido = (t: string) => leerTelefono(t).valido
 
 // Resultados viejos del historial → resultados actuales
 const normalizar = (e: EventoLab): Resultado | null => {
@@ -69,7 +70,8 @@ const normalizar = (e: EventoLab): Resultado | null => {
 }
 
 const ETAPAS: { k: Etapa; t: string; d: string; Icon: React.ElementType; tono?: 'warn' | 'red' }[] = [
-  { k: 'lab', t: 'En laboratorio', d: 'Por enviar o en proceso', Icon: FlaskConical },
+  { k: 'enviar', t: 'Por enviar', d: 'En sucursal, sin llevar al laboratorio', Icon: Package },
+  { k: 'lab', t: 'En laboratorio', d: 'En proceso', Icon: FlaskConical },
   { k: 'transito', t: 'En tránsito', d: 'Recolectados del laboratorio', Icon: Truck },
   { k: 'revisar', t: 'Por revisar', d: 'En sucursal, sin verificar', Icon: Eye, tono: 'warn' },
   { k: 'listos', t: 'Listos para entrega', d: 'Verificados', Icon: CheckCircle2 },
@@ -83,7 +85,6 @@ export default function VistaTienda({ ordenes, sucursal, rol, onPrint, onUpdate,
   const [filtroSuc, setFiltroSuc] = useState('Todas')
   const [q, setQ] = useState('')
   const [etapa, setEtapa] = useState<Etapa>('listos')
-  const [grupoLab, setGrupoLab] = useState<'todos' | 'enviar' | 'proceso'>('todos')
   const [grupoListos, setGrupoListos] = useState<'todos' | GrupoListo>('sin')
   const [grupoRet, setGrupoRet] = useState<'lab' | 'incid' | 'vencido'>('lab')
   const [selId, setSelId] = useState<number | null>(null)
@@ -146,7 +147,7 @@ export default function VistaTienda({ ordenes, sucursal, rol, onPrint, onUpdate,
   const recordatorioHoy = (o: OrdenLab) => { const u = ultimo(o); return grupoListo(o) === 'espera' && !!u && difDias(u.fecha, hoy) >= RECORDATORIO_DIAS }
   const etapaDe = (o: OrdenLab): Etapa | null => {
     if (o.estado === 'entregado' || o.archivado) return null
-    if (o.estado === 'recibido') return 'lab'
+    if (o.estado === 'recibido') return 'enviar'
     if (o.estado === 'en_laboratorio') return o.fechaPromesa && o.fechaPromesa < hoy ? 'retrasos' : 'lab'
     if (o.estado === 'en_camino') return 'transito'
     if (o.estado === 'en_sucursal') return 'revisar'
@@ -160,11 +161,7 @@ export default function VistaTienda({ ordenes, sucursal, rol, onPrint, onUpdate,
   const enEtapa = (k: Etapa) => activas.filter(o => etapaDe(o) === k)
   const actual = enEtapa(etapa)
   const grupos: { k: string; t: string; f: (o: OrdenLab) => boolean }[] | null =
-    etapa === 'lab' ? [
-      { k: 'todos', t: 'Todos', f: () => true },
-      { k: 'enviar', t: 'Por enviar', f: o => o.estado === 'recibido' },
-      { k: 'proceso', t: 'En proceso', f: o => o.estado === 'en_laboratorio' },
-    ] : etapa === 'listos' ? [
+    etapa === 'listos' ? [
       { k: 'todos', t: 'Todos', f: () => true },
       { k: 'sin', t: 'Sin contactar', f: o => grupoListo(o) === 'sin' },
       { k: 'visita', t: 'Visita programada', f: o => grupoListo(o) === 'visita' },
@@ -174,9 +171,8 @@ export default function VistaTienda({ ordenes, sucursal, rol, onPrint, onUpdate,
       { k: 'incid', t: 'Incidencias', f: o => grupoRetraso(o) === 'incid' },
       { k: 'vencido', t: 'Plazo vencido', f: o => grupoRetraso(o) === 'vencido' },
     ] : null
-  const grupoSel = etapa === 'lab' ? grupoLab : etapa === 'listos' ? grupoListos : etapa === 'retrasos' ? grupoRet : ''
+  const grupoSel = etapa === 'listos' ? grupoListos : etapa === 'retrasos' ? grupoRet : ''
   const setGrupo = (k: string) => {
-    if (etapa === 'lab') setGrupoLab(k as typeof grupoLab)
     if (etapa === 'listos') setGrupoListos(k as typeof grupoListos)
     if (etapa === 'retrasos') setGrupoRet(k as typeof grupoRet)
   }
@@ -262,7 +258,7 @@ export default function VistaTienda({ ordenes, sucursal, rol, onPrint, onUpdate,
       </div>
 
       {/* Etapas */}
-      <div className="flex lg:grid lg:grid-cols-5 overflow-x-auto snap-x bg-white border border-zinc-200 rounded-2xl [scrollbar-width:none]">
+      <div className="flex lg:grid lg:grid-cols-6 overflow-x-auto snap-x bg-white border border-zinc-200 rounded-2xl [scrollbar-width:none]">
         {ETAPAS.map(e => {
           const n = enEtapa(e.k).length, on = etapa === e.k
           return (
@@ -312,10 +308,10 @@ export default function VistaTienda({ ordenes, sucursal, rol, onPrint, onUpdate,
           {lista.length === 0 ? (
             <div className="bg-white border border-dashed border-zinc-200 rounded-2xl py-12 text-center text-sm text-zinc-400">
               <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-zinc-200" />
-              {qq ? `Sin resultados para “${q}”.` : etapa === 'retrasos' ? 'Sin retrasos ni incidencias.' : etapa === 'revisar' ? 'No hay órdenes pendientes de verificación.' : 'No hay órdenes en este grupo.'}
+              {qq ? `Sin resultados para “${q}”.` : etapa === 'retrasos' ? 'Sin retrasos ni incidencias.' : etapa === 'revisar' ? 'No hay órdenes pendientes de verificación.' : etapa === 'enviar' ? 'No hay lentes pendientes de enviar al laboratorio.' : 'No hay órdenes en este grupo.'}
             </div>
           ) : lista.map(o => (
-            <Tarjeta key={o.id} o={o} sel={selId === o.id} onClick={() => abrir(o)} hoy={hoy} multi={multiSucursal}
+            <Tarjeta key={o.id} o={o} sel={selId === o.id} onClick={() => abrir(o)} onPrint={() => onPrint(o)} hoy={hoy} multi={multiSucursal}
               dias={o.estado === 'listo' ? diasListo(o) : 0} saldo={info[o.supabaseId]?.saldo}
               grupo={o.estado === 'listo' ? grupoListo(o) : null} visita={visitaDe(o)} ultimo={o.estado === 'listo' ? ultimo(o) : null}
               recordatorio={o.estado === 'listo' && recordatorioHoy(o)} noVino={o.estado === 'listo' && noSePresento(o)} />
@@ -342,11 +338,12 @@ export default function VistaTienda({ ordenes, sucursal, rol, onPrint, onUpdate,
               ? 'fixed inset-x-0 bottom-0 z-50 max-h-[88vh] flex flex-col bg-white rounded-t-3xl shadow-2xl'
               : 'sticky top-4 max-h-[calc(100vh-2rem)] flex flex-col bg-white border border-zinc-200 rounded-2xl overflow-hidden'}>
               {esMovil && <span className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-zinc-200 flex-none" />}
-              <Panel o={sel} hoy={hoy} rol={rol} esGestion={esGestion} info={info[sel.supabaseId]}
+              <Panel o={sel} hoy={hoy} rol={rol} esGestion={esGestion} esMovil={esMovil} info={info[sel.supabaseId]}
                 dias={diasListo(sel)} grupo={sel.estado === 'listo' ? grupoListo(sel) : null}
                 res={res} setRes={setRes} fechaVisita={fechaVisita} setFechaVisita={setFechaVisita} obs={obs} setObs={setObs}
                 guardando={guardando} onGuardar={() => guardarContacto(sel)} onCerrar={cerrar} onPrint={() => onPrint(sel)}
                 onWA={() => setModal({ tipo: 'wa', cola: [sel], i: 0 })}
+                onLlamar={() => setModal({ tipo: 'llamar', o: sel })}
                 onEntregar={() => setModal({ tipo: 'entrega', o: sel })}
                 onConforme={() => { onUpdate(sel.id, { estado: 'listo' }); cerrar(); setToast('Verificación conforme. Pasó a Listos para entrega') }}
                 onIncidencia={() => setModal({ tipo: 'incidencia', o: sel })}
@@ -375,6 +372,7 @@ export default function VistaTienda({ ordenes, sucursal, rol, onPrint, onUpdate,
           onAbono={() => cargarInfo(modal.o.supabaseId)}
           onEntregar={() => { onUpdate(modal.o.id, { estado: 'entregado' }); setModal(null); cerrar(); setToast('Entrega registrada') }} />
       )}
+      {modal?.tipo === 'llamar' && <ModalLlamar o={modal.o} onCerrar={() => setModal(null)} />}
       {modal?.tipo === 'incidencia' && (
         <ModalIncidencia o={modal.o} onCerrar={() => setModal(null)}
           onReportar={motivo => { onProblema(modal.o, motivo); setModal(null); cerrar(); setToast('Incidencia reportada. Pasó a Retrasos e incidencias') }} />
@@ -397,8 +395,8 @@ function Tag({ tono, Icon, children }: { tono: 'teal' | 'amber' | 'red' | 'zinc'
   return <span className={`inline-flex items-center gap-1 text-[11.5px] font-semibold px-2 py-0.5 rounded-md whitespace-nowrap ${c}`}>{Icon && <Icon className="w-3 h-3" />}{children}</span>
 }
 
-function Tarjeta({ o, sel, onClick, hoy, multi, dias, saldo, grupo, visita, ultimo, recordatorio, noVino }: {
-  o: OrdenLab; sel: boolean; onClick: () => void; hoy: string; multi: boolean; dias: number; saldo?: number
+function Tarjeta({ o, sel, onClick, onPrint, hoy, multi, dias, saldo, grupo, visita, ultimo, recordatorio, noVino }: {
+  o: OrdenLab; sel: boolean; onClick: () => void; onPrint: () => void; hoy: string; multi: boolean; dias: number; saldo?: number
   grupo: GrupoListo | null; visita: string | null; ultimo: { r: Resultado; fecha: string; canal?: string | null } | null
   recordatorio: boolean; noVino: boolean
 }) {
@@ -448,17 +446,28 @@ function Tarjeta({ o, sel, onClick, hoy, multi, dias, saldo, grupo, visita, ulti
     if (o.motivoProblema) tags.push(<Tag key="m" tono="red" Icon={AlertTriangle}>{o.motivoProblema.length > 48 ? o.motivoProblema.slice(0, 48) + '…' : o.motivoProblema}</Tag>)
   }
 
+  const imprimible = o.estado === 'recibido' || o.estado === 'en_laboratorio'
   const saldoTxt = saldo === undefined ? '' : saldo > 0 ? ` · Saldo ${$$(saldo)}` : ' · Liquidado'
   return (
-    <button onClick={onClick}
-      className={`w-full text-left bg-white border rounded-xl px-4 py-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 transition-shadow ${borde} ${sel ? 'border-teal-600 ring-[3px] ring-teal-600/10' : 'border-zinc-200 hover:border-zinc-300'}`}>
+    <div role="button" tabIndex={0} onClick={onClick} onKeyDown={e => { if (e.key === 'Enter') onClick() }}
+      className={`w-full cursor-pointer text-left bg-white border rounded-xl px-4 py-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 transition-shadow outline-none focus-visible:ring-[3px] focus-visible:ring-teal-600/20 ${borde} ${sel ? 'border-teal-600 ring-[3px] ring-teal-600/10' : 'border-zinc-200 hover:border-zinc-300'}`}>
       <div className="min-w-0">
         <p className="text-sm font-semibold text-zinc-900 truncate">{o.paciente}</p>
         <p className="text-xs text-zinc-500 truncate mt-0.5">{o.folio} · {o.tipoMica || 'Sin mica'}{o.estado === 'listo' ? saldoTxt : ''}{multi ? ` · ${o.sucursal}` : ''}</p>
       </div>
       <div className="text-right">{derecha}</div>
-      {tags.length > 0 && <div className="col-span-2 flex flex-wrap gap-1.5">{tags}</div>}
-    </button>
+      {(tags.length > 0 || imprimible) && (
+        <div className="col-span-2 flex items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5">{tags}</div>
+          {imprimible && (
+            <button onClick={e => { e.stopPropagation(); onPrint() }}
+              className="flex-none inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-zinc-200 text-[12px] font-semibold text-zinc-600 hover:bg-zinc-50">
+              <Printer className="w-3.5 h-3.5" />{o.esGarantia ? 'Etiqueta' : 'Imprimir orden'}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -471,12 +480,12 @@ const TXT_ESTADO: Record<string, string> = {
 }
 const TXT_RES: Record<string, string> = { avisado: 'notificado', sin_respuesta: 'sin respuesta', tel_incorrecto: 'teléfono incorrecto', visita: 'visita programada' }
 
-function Panel({ o, hoy, rol, esGestion, info, dias, grupo, res, setRes, fechaVisita, setFechaVisita, obs, setObs, guardando,
-  onGuardar, onCerrar, onPrint, onWA, onEntregar, onConforme, onIncidencia, onArchivar }: {
-  o: OrdenLab; hoy: string; rol: string; esGestion: boolean; info?: InfoOrdenLab; dias: number; grupo: GrupoListo | null
+function Panel({ o, hoy, rol, esGestion, esMovil, info, dias, grupo, res, setRes, fechaVisita, setFechaVisita, obs, setObs, guardando,
+  onGuardar, onCerrar, onPrint, onWA, onLlamar, onEntregar, onConforme, onIncidencia, onArchivar }: {
+  o: OrdenLab; hoy: string; rol: string; esGestion: boolean; esMovil: boolean; info?: InfoOrdenLab; dias: number; grupo: GrupoListo | null
   res: Resultado | null; setRes: (r: Resultado | null) => void; fechaVisita: string; setFechaVisita: (s: string) => void
   obs: string; setObs: (s: string) => void; guardando: boolean
-  onGuardar: () => void; onCerrar: () => void; onPrint: () => void; onWA: () => void; onEntregar: () => void
+  onGuardar: () => void; onCerrar: () => void; onPrint: () => void; onWA: () => void; onLlamar: () => void; onEntregar: () => void
   onConforme: () => void; onIncidencia: () => void; onArchivar: () => void
 }) {
   const listo = o.estado === 'listo'
@@ -486,7 +495,9 @@ function Panel({ o, hoy, rol, esGestion, info, dias, grupo, res, setRes, fechaVi
 
   let acciones: React.ReactNode = null
   if (listo) acciones = <>
-    <a href={telValido(o.telefono) ? `tel:${o.telefono.replace(/\D/g, '')}` : undefined} className={`${btn} border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 ${telValido(o.telefono) ? '' : 'pointer-events-none opacity-40'}`}><Phone className="w-4 h-4" />Llamar</a>
+    {esMovil
+      ? <a href={telValido(o.telefono) ? `tel:+${numeroInternacional(o.telefono)}` : undefined} className={`${btn} border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 ${telValido(o.telefono) ? '' : 'pointer-events-none opacity-40'}`}><Phone className="w-4 h-4" />Llamar</a>
+      : <button onClick={onLlamar} disabled={!o.telefono} className={`${btn} border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50`}><Phone className="w-4 h-4" />Llamar</button>}
     {esGestion && <button onClick={onWA} disabled={!telValido(o.telefono)} className={`${btn} border-green-200 bg-green-50 text-green-700 hover:bg-green-100`}><MessageCircle className="w-4 h-4" />WhatsApp</button>}
     <button onClick={onEntregar} disabled={falta} className={`${btn} border-[#0B0E14] bg-[#0B0E14] text-white hover:bg-zinc-800`}><Package className="w-4 h-4" />Entregar</button>
   </>
@@ -494,6 +505,8 @@ function Panel({ o, hoy, rol, esGestion, info, dias, grupo, res, setRes, fechaVi
     <button onClick={onIncidencia} className={`${btn} border-red-200 bg-white text-red-600 hover:bg-red-50`}><AlertTriangle className="w-4 h-4" />Reportar incidencia</button>
     <button onClick={onConforme} className={`${btn} border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100`}><Check className="w-4 h-4" />Verificación conforme</button>
   </>
+  if (o.estado === 'recibido' || o.estado === 'en_laboratorio') acciones =
+    <button onClick={onPrint} className={`${btn} border-[#0B0E14] bg-[#0B0E14] text-white hover:bg-zinc-800`}><Printer className="w-4 h-4" />{o.esGarantia ? 'Imprimir etiqueta de garantía' : 'Imprimir orden de laboratorio'}</button>
   if (o.estado === 'problema' && !o.archivado) acciones =
     <button onClick={onArchivar} className={`${btn} border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50`}><Archive className="w-4 h-4" />Sergio recogió el lente · archivar</button>
 
@@ -534,7 +547,7 @@ function Panel({ o, hoy, rol, esGestion, info, dias, grupo, res, setRes, fechaVi
           {listo
             ? <Dato t="Saldo pendiente" v={info ? (info.saldo > 0 ? $$(info.saldo) : 'Liquidado') : '…'} />
             : <Dato t="Laboratorio" v={o.laboratorio || '—'} />}
-          <Dato t="Teléfono" v={o.telefono ? telFmt(o.telefono) : 'Sin teléfono'} rojo={!telValido(o.telefono)} />
+          <Dato t={leerTelefono(o.telefono).valido && !leerTelefono(o.telefono).lada ? 'Teléfono · sin lada' : 'Teléfono'} v={o.telefono ? telefonoTexto(o.telefono) : 'Sin teléfono'} rojo={!telValido(o.telefono)} />
           {!listo && o.fechaPromesa && <Dato t="Fecha promesa" v={fc(o.fechaPromesa)} rojo={o.estado === 'en_laboratorio' && o.fechaPromesa < hoy} />}
           {!listo && o.folioVenta && <Dato t="Venta" v={o.folioVenta} />}
         </div>
@@ -638,22 +651,71 @@ function Hoja({ titulo, onCerrar, children, pie }: { titulo: string; onCerrar: (
 const bSec = 'inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-zinc-200 text-[13px] font-semibold text-zinc-700 hover:bg-zinc-50'
 const bPri = 'inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B0E14] text-white text-[13px] font-semibold hover:bg-zinc-800 disabled:opacity-40'
 
+function SelectorLada({ lada, setLada }: { lada: string; setLada: (l: string) => void }) {
+  return (
+    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5">
+      <p className="text-[12px] text-amber-800 mb-2">Este teléfono no tiene lada registrada. Elija el país antes de continuar.</p>
+      <div className="inline-flex bg-white rounded-lg p-[3px] gap-0.5 border border-amber-200">
+        {[['52', 'México +52'], ['1', 'EE.UU. +1']].map(([k, t]) => (
+          <button key={k} onClick={() => setLada(k)}
+            className={`px-3 py-1.5 rounded-md text-[12.5px] font-semibold ${lada === k ? 'bg-[#0B0E14] text-white' : 'text-zinc-600'}`}>{t}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function ModalWA({ o, n, total, dias, texto, onCerrar, onEnviado, onOmitir }: {
   o: OrdenLab; n: number; total: number; dias: number; texto: string; onCerrar: () => void; onEnviado: () => void; onOmitir: () => void
 }) {
   const [txt, setTxt] = useState(texto)
+  const tel = leerTelefono(o.telefono)
+  const [lada, setLada] = useState(tel.lada ?? '52')
+  const destino = tel.lada === 'otro' ? telefonoTexto(o.telefono) : `+${tel.lada ?? lada} ${telefonoTexto(tel.numero)}`
   return (
     <Hoja titulo={total > 1 ? 'Notificar por WhatsApp' : 'Enviar WhatsApp'} onCerrar={onCerrar}
       pie={<>
         {total > 1 ? <button onClick={onOmitir} className={bSec}>Omitir</button> : <button onClick={onCerrar} className={bSec}>Cancelar</button>}
-        <a href={enlaceWhatsApp(o.telefono, txt)} target="_blank" rel="noreferrer" onClick={onEnviado}
+        <a href={enlaceWhatsApp(o.telefono, txt, lada)} target="_blank" rel="noreferrer" onClick={onEnviado}
           className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1F9D55] text-white text-[13px] font-semibold hover:bg-[#1a8a4a]"><Send className="w-4 h-4" />Abrir WhatsApp</a>
       </>}>
       {total > 1 && <p className="text-xs font-semibold text-zinc-400">{n} de {total}</p>}
       <div><p className="text-sm font-semibold text-zinc-900">{o.paciente}</p>
-        <p className="text-xs text-zinc-500">{o.folio} · {telFmt(o.telefono)} · día {dias} de {PLAZO}</p></div>
+        <p className="text-xs text-zinc-500">{o.folio} · día {dias} de {PLAZO}</p></div>
+      <div className="flex items-baseline justify-between gap-3 rounded-xl bg-zinc-50 px-3.5 py-2.5">
+        <span className="text-[12px] text-zinc-500">Enviar a</span>
+        <span className="text-[15px] font-semibold tabular-nums text-zinc-900">{destino}</span>
+      </div>
+      {!tel.lada && <SelectorLada lada={lada} setLada={setLada} />}
       <textarea value={txt} onChange={e => setTxt(e.target.value)} rows={6}
         className="w-full rounded-xl bg-green-50 border border-green-100 text-green-900 text-[13.5px] leading-relaxed px-3.5 py-3 resize-y focus:outline-none focus:border-green-300" />
+    </Hoja>
+  )
+}
+
+function ModalLlamar({ o, onCerrar }: { o: OrdenLab; onCerrar: () => void }) {
+  const tel = leerTelefono(o.telefono)
+  const [lada, setLada] = useState(tel.lada ?? '52')
+  const [copiado, setCopiado] = useState(false)
+  const l = tel.lada ?? lada
+  const nacional = telefonoTexto(tel.numero)
+  // Desde México a un celular de EE.UU. se marca 001 + número; a México, solo los 10 dígitos.
+  const comoMarcar = l === '52' ? tel.numero : l === '1' ? `001 ${nacional}` : `00${tel.numero}`
+  const copiar = async () => { try { await navigator.clipboard.writeText(comoMarcar.replace(/\s/g, '')); setCopiado(true); setTimeout(() => setCopiado(false), 1800) } catch { /* noop */ } }
+  return (
+    <Hoja titulo="Llamar" onCerrar={onCerrar}
+      pie={<><button onClick={copiar} className={bSec}><Copy className="w-4 h-4" />{copiado ? 'Copiado' : 'Copiar número'}</button>
+        <button onClick={onCerrar} className={bPri}>Listo</button></>}>
+      <div><p className="text-sm font-semibold text-zinc-900">{o.paciente}</p><p className="text-xs text-zinc-500">{o.folio} · {o.sucursal}</p></div>
+      {tel.valido ? (
+        <div className="rounded-2xl bg-zinc-50 border border-zinc-200 px-4 py-5 text-center">
+          <p className="text-[12px] font-semibold text-zinc-500">{nombreLada(l)}{l !== 'otro' ? ` · +${l}` : ''}</p>
+          <p className="text-[30px] font-bold tracking-tight tabular-nums text-zinc-900 mt-1">{l === 'otro' ? telefonoTexto(o.telefono) : nacional}</p>
+          <p className="text-[12px] text-zinc-500 mt-2">Desde un teléfono en México marque: <b className="tabular-nums text-zinc-700">{comoMarcar}</b></p>
+        </div>
+      ) : <p className="text-[12.5px] rounded-xl px-3.5 py-2.5 bg-red-50 border border-red-200 text-red-700">El teléfono registrado ({o.telefono || 'vacío'}) no es válido. Corríjalo en el expediente del paciente.</p>}
+      {tel.valido && !tel.lada && <SelectorLada lada={lada} setLada={setLada} />}
+      <p className="text-[11.5px] text-zinc-500">Al terminar, registre el resultado del contacto en el resumen.</p>
     </Hoja>
   )
 }

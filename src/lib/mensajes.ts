@@ -1,6 +1,7 @@
 // Mensajes de WhatsApp (solo administrador). El sistema guarda nombres en MAYÚSCULAS y fechas cortas;
 // aquí se acomodan para que el mensaje se lea bien. El mensaje correcto se elige solo según el caso.
 import { SUCURSAL_CONFIG } from '@/lib/sucursales'
+import { numeroInternacional } from '@/lib/telefono'
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -76,9 +77,9 @@ export function etapaLab(diasEsperando: number): 'lab_listo' | 'lab_recordar' | 
   return 'lab_listo'
 }
 
-// Número para wa.me: 10 dígitos de México → 52 + número
-export function numeroWhatsApp(tel: string | null | undefined): string {
-  const d = (tel ?? '').replace(/\D/g, '')
-  return d.length === 10 ? `52${d}` : d
+// Número para wa.me con su lada (+52 México, +1 EE.UU.). Sin lada registrada se asume la indicada.
+export function numeroWhatsApp(tel: string | null | undefined, ladaSiFalta = '52'): string {
+  return numeroInternacional(tel, ladaSiFalta)
 }
-export const enlaceWhatsApp = (tel: string | null | undefined, texto: string) => `https://wa.me/${numeroWhatsApp(tel)}?text=${encodeURIComponent(texto)}`
+export const enlaceWhatsApp = (tel: string | null | undefined, texto: string, ladaSiFalta = '52') =>
+  `https://wa.me/${numeroWhatsApp(tel, ladaSiFalta)}?text=${encodeURIComponent(texto)}`

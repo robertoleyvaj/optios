@@ -7,13 +7,15 @@ import { createClient } from '@/lib/supabase/client'
 import {
   Plus, Search, Filter,
   CreditCard, Banknote, Building2, X, Printer,
-  ChevronDown, Clock, CheckCircle2, AlertCircle, Pencil, Trash2,
+  ChevronDown, Clock, CheckCircle2, AlertCircle, Pencil, Trash2, FlaskConical, FileDown,
 } from 'lucide-react'
 import { SUCURSAL_CONFIG } from '@/lib/sucursales'
 import { registrarComisionTerminal } from '@/lib/comisiones'
 import { getSucursalActual, getUsuarioLocal } from '@/lib/session'
 import { cuponTicketHtml } from '@/lib/cupones'
 import { ticketVentaHtml } from '@/lib/ticket-venta'
+import { PrintModal, rowToOrden } from '@/app/dashboard/laboratorio/ImprimirOrden'
+import type { OrdenLab } from '@/app/dashboard/laboratorio/tipos'
 
 // ─────────────────────────────────────────
 // Tipos
@@ -331,6 +333,23 @@ export default function VentasPage() {
   const [detalle, setDetalle]       = useState<Venta | null>(null)
   const [showAbono, setShowAbono]   = useState(false)
   const [ticketLogo, setTicketLogo] = useState('')
+  const [ordenImprimir, setOrdenImprimir] = useState<OrdenLab | null>(null)
+  const [buscandoOrden, setBuscandoOrden] = useState(false)
+  // Reimprimir la hoja de laboratorio de esta venta (la orden original; si solo hay garantías, la más reciente)
+  const imprimirOrdenLab = async (folio: string, ventaUuid: string) => {
+    if (buscandoOrden) return
+    setBuscandoOrden(true)
+    try {
+      const sb = createClient()
+      const { data } = await sb.from('ordenes_lab').select('*')
+        .or(`folio_venta.eq.${folio},venta_id.eq.${ventaUuid}`)
+        .order('fecha_ingreso', { ascending: false })
+      const filas = (data ?? []) as Record<string, unknown>[]
+      if (!filas.length) { alert('Esta venta no tiene orden de laboratorio.'); return }
+      const fila = filas.find(f => !f.es_garantia) ?? filas[0]
+      setOrdenImprimir(rowToOrden(fila, 0))
+    } finally { setBuscandoOrden(false) }
+  }
   const [recetaMap, setRecetaMap] = useState<Record<string, string>>({})
 
   // Logo del ticket (configurado en Ajustes)
@@ -1404,13 +1423,17 @@ export default function VentasPage() {
                   )}
                   <button onClick={() => imprimirTicket(detalle, ticketLogo, recetaMap[detalle.vendedor] || '')}
                     className="w-full flex items-center justify-center gap-2 py-2.5 border border-zinc-200 text-zinc-600 rounded text-sm font-semibold hover:bg-zinc-100 transition-colors">
-                    <Printer className="w-4 h-4" /> Ticket
+                    <Printer className="w-4 h-4" /> Reimprimir ticket
+                  </button>
+                  <button onClick={() => imprimirOrdenLab(detalle.id, detalle.uuid)} disabled={buscandoOrden}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 border border-zinc-200 text-zinc-600 rounded text-sm font-semibold hover:bg-zinc-100 transition-colors disabled:opacity-50">
+                    <FlaskConical className="w-4 h-4" /> {buscandoOrden ? 'Buscando…' : 'Hoja de laboratorio'}
                   </button>
                 </>
               )}
               <button onClick={() => descargarPDFDoc(detalle, ticketLogo, recetaMap[detalle.vendedor] || '')}
-                className="w-full flex items-center justify-center gap-2 py-2.5 border border-zinc-200 text-zinc-600 rounded text-sm font-semibold hover:bg-zinc-100 transition-colors">
-                <Printer className="w-4 h-4" /> PDF (hoja)
+                className={`${detalle.id.startsWith('COT-') ? '' : 'col-span-2 '}w-full flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-zinc-400 hover:text-zinc-600 transition-colors`}>
+                <FileDown className="w-3.5 h-3.5" /> Descargar venta en PDF
               </button>
               {esAdmin && !detalle.id.startsWith('COT-') && !esCancelada(detalle) && (
                 <button onClick={abrirModificar}
@@ -1434,6 +1457,8 @@ export default function VentasPage() {
           </div>
         </div>
       )}
+
+      {ordenImprimir && <PrintModal orden={ordenImprimir} onClose={() => setOrdenImprimir(null)} />}
 
       {/* ── Modal Modificar venta (solo admin) ── */}
       {modificar && detalle && (() => {

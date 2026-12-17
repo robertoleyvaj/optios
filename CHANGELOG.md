@@ -2,6 +2,15 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.22.2 (17 dic 2026)
+- Ventas: botones "Reimprimir ticket" y "Hoja de laboratorio" en el detalle de la venta. El PDF de la venta pasa a un enlace discreto.
+- Laboratorio: nueva etapa "Por enviar" (lentes en sucursal que aún no van al laboratorio). Botón "Imprimir orden" visible en sus tarjetas y como acción principal en su resumen.
+
+## v2.22.1 (17 dic 2026)
+- Teléfonos con lada: se reconocen +52, +1 y números viejos sin lada. Ya no aparecen en rojo los números con lada.
+- Llamar en computadora abre una ventana con el número en grande, país y cómo marcarlo; en celular llama directo.
+- WhatsApp muestra a qué número se envía y, si el teléfono no tiene lada registrada, pide elegir México o EE.UU.
+
 ## v2.22.0 (17 dic 2026)
 - Laboratorio rediseñado por etapas: En laboratorio, En tránsito, Por revisar, Listos para entrega y Retrasos e incidencias.
 - Listos para entrega: Todos, Sin contactar, Visita programada y En espera (recordatorio cada 7 días). Plazo de resguardo de 60 días a la vista.
