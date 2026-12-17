@@ -2,6 +2,14 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.22.0 (17 dic 2026)
+- Laboratorio rediseñado por etapas: En laboratorio, En tránsito, Por revisar, Listos para entrega y Retrasos e incidencias.
+- Listos para entrega: Todos, Sin contactar, Visita programada y En espera (recordatorio cada 7 días). Plazo de resguardo de 60 días a la vista.
+- Resumen de cada orden con resultado del contacto, observaciones e historial. Llamar, WhatsApp (admin y gerente) y Entregar debajo del nombre.
+- Entregar revisa el saldo y permite registrar el abono ahí mismo (pesos, dólares con tipo de cambio, débito, crédito o transferencia); solo deja entregar con la venta liquidada.
+- Nueva orden solo para administrador y gerente.
+- Requiere laboratorio_1_contactos.sql.
+
 ## v2.21.4 (16 dic 2026)
 - Encargos para Sergio también en Inventario. Monse (gerente) puede pedir y cancelar encargos; no ve montos ni gastos (la API no se los manda).
 
