@@ -14,7 +14,7 @@ import { registrarComisionTerminal } from '@/lib/comisiones'
 import { getSucursalActual, getUsuarioLocal } from '@/lib/session'
 import { cuponTicketHtml } from '@/lib/cupones'
 import { ticketVentaHtml } from '@/lib/ticket-venta'
-import { PrintModal, rowToOrden } from '@/app/dashboard/laboratorio/ImprimirOrden'
+import { PrintModal, rowToOrden, COLUMNAS_ORDEN_PUBLICAS } from '@/app/dashboard/laboratorio/ImprimirOrden'
 import type { OrdenLab } from '@/app/dashboard/laboratorio/tipos'
 
 // ─────────────────────────────────────────
@@ -341,10 +341,10 @@ export default function VentasPage() {
     setBuscandoOrden(true)
     try {
       const sb = createClient()
-      const { data } = await sb.from('ordenes_lab').select('*')
+      const { data } = await sb.from('ordenes_lab').select(COLUMNAS_ORDEN_PUBLICAS)
         .or(`folio_venta.eq.${folio},venta_id.eq.${ventaUuid}`)
         .order('fecha_ingreso', { ascending: false })
-      const filas = (data ?? []) as Record<string, unknown>[]
+      const filas = (data ?? []) as unknown as Record<string, unknown>[]
       if (!filas.length) { alert('Esta venta no tiene orden de laboratorio.'); return }
       const fila = filas.find(f => !f.es_garantia) ?? filas[0]
       setOrdenImprimir(rowToOrden(fila, 0))

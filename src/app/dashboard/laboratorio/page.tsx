@@ -20,7 +20,7 @@ import { textoOjo } from '@/lib/graduacion'
 // ─────────────────────────────────────────
 import type { EstadoOrden, OrdenLab } from './tipos'
 import VistaTienda from './VistaTienda'
-import { PrintModal, rowToOrden, esUrgente } from './ImprimirOrden'
+import { PrintModal, rowToOrden, esUrgente, COLUMNAS_ORDEN_PUBLICAS } from './ImprimirOrden'
 
 type Tratamiento = 'ninguno' | 'tinte' | 'fotocromatico' | 'polarizado'
 
@@ -553,13 +553,17 @@ export default function LaboratorioPage() {
       setSucursalCrear(getSucursalActual())
 
       const supabase = createClient()
-      let q = supabase.from('ordenes_lab').select('*').order('fecha_ingreso', { ascending: true })
-      if (user?.rol === 'vendedor' && user?.sucursal && user.sucursal !== 'Todas') {
-        q = q.eq('sucursal', user.sucursal)
+      // Laboratorio y costos son confidenciales: solo administrador y repartidor los reciben
+      const verTodo = user.rol === 'administrador' || user.rol === 'repartidor'
+      const consulta = (cols: string) => {
+        let q = supabase.from('ordenes_lab').select(cols).order('fecha_ingreso', { ascending: true })
+        if (user?.rol === 'vendedor' && user?.sucursal && user.sucursal !== 'Todas') q = q.eq('sucursal', user.sucursal)
+        return q
       }
-      const { data, error } = await q
+      let { data, error } = await consulta(verTodo ? '*' : COLUMNAS_ORDEN_PUBLICAS + ', visita_programada')
+      if (error && !verTodo) ({ data, error } = await consulta(COLUMNAS_ORDEN_PUBLICAS))   // sin la columna de visita (SQL pendiente)
       if (data && !error) {
-        setOrdenes(data.map((r, i) => rowToOrden(r as Record<string, unknown>, i)))
+        setOrdenes((data as unknown as Record<string, unknown>[]).map((r, i) => rowToOrden(r, i)))
       }
     } catch (e) {
       console.warn('Error al cargar órdenes:', e)

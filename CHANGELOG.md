@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.22.3 (17 dic 2026)
+- Laboratorio confidencial: el nombre del laboratorio y sus costos solo los ven el administrador y el repartidor. A gerente y vendedoras ya no se les muestra ni se les envía (Laboratorio, Expedientes y reimpresión desde Ventas).
+
 ## v2.22.2 (17 dic 2026)
 - Ventas: botones "Reimprimir ticket" y "Hoja de laboratorio" en el detalle de la venta. El PDF de la venta pasa a un enlace discreto.
 - Laboratorio: nueva etapa "Por enviar" (lentes en sucursal que aún no van al laboratorio). Botón "Imprimir orden" visible en sus tarjetas y como acción principal en su resumen.

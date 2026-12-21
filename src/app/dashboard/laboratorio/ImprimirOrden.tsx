@@ -8,6 +8,14 @@ import { createClient } from '@/lib/supabase/client'
 import type { EstadoOrden, OrdenLab } from './tipos'
 
 // ── Helper: mapea fila de Supabase → OrdenLab ────────────────
+// Columnas de ordenes_lab SIN datos confidenciales (laboratorio y costos).
+// Es lo que se pide a la base para cualquier usuario que no sea administrador ni repartidor.
+export const COLUMNAS_ORDEN_PUBLICAS =
+  'id, folio, folio_venta, venta_id, paciente_id, paciente, telefono, sucursal, tipo_mica, armazon, descripcion_armazon, ' +
+  'od, oi, add_graduacion, dp, altura, tratamiento, color_tratamiento, urgente, fecha_ingreso, fecha_promesa, fecha_entrega, ' +
+  'fecha_envio_lab, fecha_recogida_lab, estado, precio_cliente, anticipo, notas, creado_por, verificado, verificado_por, ' +
+  'fecha_verificacion, notas_verificacion, motivo_retraso, folio_origen, es_garantia, motivo_problema, archivado, recogido_at'
+
 export function esUrgente(o: { urgente: boolean; estado: string; fechaPromesa: string }) {
   if (o.estado === 'listo' || o.estado === 'entregado') return false
   if (o.urgente) return true

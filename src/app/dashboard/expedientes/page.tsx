@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { hoyLocal } from '@/lib/fecha'
 import { textoOjo, graduacionLab, esParMonofocal, tieneAdicion, type UsoMonofocal } from '@/lib/graduacion'
-import { getSucursalActual } from '@/lib/session'
+import { getSucursalActual, getUsuarioLocal } from '@/lib/session'
 import React from 'react'
 import { useEscribiendo } from '@/hooks/useEscribiendo'
 import {
@@ -341,18 +341,24 @@ function FichaVentaModal({ venta, onClose }: { venta: HistorialVenta; onClose: (
   const [ordenes, setOrdenes] = useState<OrdenLabFicha[]>([])
   const [historialMap, setHistorialMap] = useState<Record<string, HistorialLabItem[]>>({})
   const [loading, setLoading] = useState(true)
+  // El laboratorio y su costo son confidenciales: solo el administrador los ve (ni se piden a la base).
+  const [verLab, setVerLab] = useState(false)
 
   useEffect(() => {
     if (!venta.folio) { setLoading(false); return }
     const load = async () => {
       const sb = createClient()
+      const admin = getUsuarioLocal().rol === 'administrador'
+      setVerLab(admin)
       const { data: ords } = await sb
         .from('ordenes_lab')
-        .select('id, folio, tipo_mica, tratamiento, laboratorio, estado, costo_lab, metodo_pago_lab, pagado_lab, fecha_ingreso, fecha_envio_lab, fecha_recogida_lab, fecha_entrega, creado_por, verificado_por, fecha_verificacion, es_garantia')
+        .select(admin
+          ? 'id, folio, tipo_mica, tratamiento, laboratorio, estado, costo_lab, metodo_pago_lab, pagado_lab, fecha_ingreso, fecha_envio_lab, fecha_recogida_lab, fecha_entrega, creado_por, verificado_por, fecha_verificacion, es_garantia'
+          : 'id, folio, tipo_mica, tratamiento, estado, fecha_ingreso, fecha_envio_lab, fecha_recogida_lab, fecha_entrega, creado_por, verificado_por, fecha_verificacion, es_garantia')
         .eq('folio_venta', venta.folio)
         .order('fecha_ingreso', { ascending: true })
 
-      const listaOrdenes: OrdenLabFicha[] = (ords ?? []) as OrdenLabFicha[]
+      const listaOrdenes: OrdenLabFicha[] = (ords ?? []) as unknown as OrdenLabFicha[]
       setOrdenes(listaOrdenes)
 
       if (listaOrdenes.length > 0) {
@@ -457,8 +463,8 @@ function FichaVentaModal({ venta, onClose }: { venta: HistorialVenta; onClose: (
                   const diasTotal  = diasEntre(o.fecha_ingreso, o.fecha_entrega)
                   const steps = [
                     { done: !!o.fecha_ingreso,       label: 'Ingreso a óptica',         date: fmt(o.fecha_ingreso),       detail: o.creado_por ? `Registró: ${o.creado_por}` : '', dias: diasEspera },
-                    { done: !!o.fecha_envio_lab,     label: 'Enviado al laboratorio',   date: fmt(o.fecha_envio_lab),     detail: o.laboratorio || '', dias: diasLab },
-                    { done: !!o.fecha_recogida_lab,  label: 'Recogido del laboratorio', date: fmt(o.fecha_recogida_lab),  detail: o.costo_lab > 0 ? `$${o.costo_lab.toLocaleString('es-MX')} · ${o.metodo_pago_lab || '—'}${o.pagado_lab ? ' ✓' : ''}` : 'Sin costo', dias: diasSuc },
+                    { done: !!o.fecha_envio_lab,     label: 'Enviado al laboratorio',   date: fmt(o.fecha_envio_lab),     detail: verLab ? (o.laboratorio || '') : '', dias: diasLab },
+                    { done: !!o.fecha_recogida_lab,  label: 'Recogido del laboratorio', date: fmt(o.fecha_recogida_lab),  detail: !verLab ? '' : (o.costo_lab ?? 0) > 0 ? `$${o.costo_lab.toLocaleString('es-MX')} · ${o.metodo_pago_lab || '—'}${o.pagado_lab ? ' ✓' : ''}` : 'Sin costo', dias: diasSuc },
                     { done: !!o.fecha_entrega,       label: 'Entregado al paciente',    date: fmt(o.fecha_entrega),       detail: o.verificado_por ? `Verificó: ${o.verificado_por}` : '', dias: null },
                   ]
                   const histOrden = historialMap[o.id] ?? []

@@ -81,6 +81,8 @@ const ETAPAS: { k: Etapa; t: string; d: string; Icon: React.ElementType; tono?: 
 export default function VistaTienda({ ordenes, sucursal, rol, onPrint, onUpdate, onProblema, onNuevaOrden }: Props) {
   const hoy = hoyLocal()
   const esGestion = rol === 'administrador' || rol === 'gerente'
+  // El laboratorio es confidencial: solo el administrador (y Sergio, en su vista) lo ven
+  const verLab = rol === 'administrador'
   const multiSucursal = sucursal === 'Todas'
   const [filtroSuc, setFiltroSuc] = useState('Todas')
   const [q, setQ] = useState('')
@@ -311,7 +313,7 @@ export default function VistaTienda({ ordenes, sucursal, rol, onPrint, onUpdate,
               {qq ? `Sin resultados para “${q}”.` : etapa === 'retrasos' ? 'Sin retrasos ni incidencias.' : etapa === 'revisar' ? 'No hay órdenes pendientes de verificación.' : etapa === 'enviar' ? 'No hay lentes pendientes de enviar al laboratorio.' : 'No hay órdenes en este grupo.'}
             </div>
           ) : lista.map(o => (
-            <Tarjeta key={o.id} o={o} sel={selId === o.id} onClick={() => abrir(o)} onPrint={() => onPrint(o)} hoy={hoy} multi={multiSucursal}
+            <Tarjeta key={o.id} o={o} sel={selId === o.id} onClick={() => abrir(o)} onPrint={() => onPrint(o)} hoy={hoy} multi={multiSucursal} verLab={verLab}
               dias={o.estado === 'listo' ? diasListo(o) : 0} saldo={info[o.supabaseId]?.saldo}
               grupo={o.estado === 'listo' ? grupoListo(o) : null} visita={visitaDe(o)} ultimo={o.estado === 'listo' ? ultimo(o) : null}
               recordatorio={o.estado === 'listo' && recordatorioHoy(o)} noVino={o.estado === 'listo' && noSePresento(o)} />
@@ -338,7 +340,7 @@ export default function VistaTienda({ ordenes, sucursal, rol, onPrint, onUpdate,
               ? 'fixed inset-x-0 bottom-0 z-50 max-h-[88vh] flex flex-col bg-white rounded-t-3xl shadow-2xl'
               : 'sticky top-4 max-h-[calc(100vh-2rem)] flex flex-col bg-white border border-zinc-200 rounded-2xl overflow-hidden'}>
               {esMovil && <span className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-zinc-200 flex-none" />}
-              <Panel o={sel} hoy={hoy} rol={rol} esGestion={esGestion} esMovil={esMovil} info={info[sel.supabaseId]}
+              <Panel o={sel} hoy={hoy} rol={rol} esGestion={esGestion} esMovil={esMovil} verLab={verLab} info={info[sel.supabaseId]}
                 dias={diasListo(sel)} grupo={sel.estado === 'listo' ? grupoListo(sel) : null}
                 res={res} setRes={setRes} fechaVisita={fechaVisita} setFechaVisita={setFechaVisita} obs={obs} setObs={setObs}
                 guardando={guardando} onGuardar={() => guardarContacto(sel)} onCerrar={cerrar} onPrint={() => onPrint(sel)}
@@ -395,8 +397,8 @@ function Tag({ tono, Icon, children }: { tono: 'teal' | 'amber' | 'red' | 'zinc'
   return <span className={`inline-flex items-center gap-1 text-[11.5px] font-semibold px-2 py-0.5 rounded-md whitespace-nowrap ${c}`}>{Icon && <Icon className="w-3 h-3" />}{children}</span>
 }
 
-function Tarjeta({ o, sel, onClick, onPrint, hoy, multi, dias, saldo, grupo, visita, ultimo, recordatorio, noVino }: {
-  o: OrdenLab; sel: boolean; onClick: () => void; onPrint: () => void; hoy: string; multi: boolean; dias: number; saldo?: number
+function Tarjeta({ o, sel, onClick, onPrint, hoy, multi, verLab, dias, saldo, grupo, visita, ultimo, recordatorio, noVino }: {
+  o: OrdenLab; sel: boolean; onClick: () => void; onPrint: () => void; hoy: string; multi: boolean; verLab: boolean; dias: number; saldo?: number
   grupo: GrupoListo | null; visita: string | null; ultimo: { r: Resultado; fecha: string; canal?: string | null } | null
   recordatorio: boolean; noVino: boolean
 }) {
@@ -425,21 +427,21 @@ function Tarjeta({ o, sel, onClick, onPrint, hoy, multi, dias, saldo, grupo, vis
   } else if (o.estado === 'recibido') {
     derecha = <p className="text-[13px] font-semibold text-zinc-500 whitespace-nowrap">Por enviar</p>
     if (o.recogidoAt) tags.push(<Tag key="r" tono="teal" Icon={Truck}>Sergio ya lo recogió</Tag>)
-    if (o.laboratorio) tags.push(<Tag key="l" tono="zinc" Icon={FlaskConical}>{o.laboratorio}</Tag>)
+    if (verLab && o.laboratorio) tags.push(<Tag key="l" tono="zinc" Icon={FlaskConical}>{o.laboratorio}</Tag>)
   } else if (o.estado === 'en_laboratorio') {
     const atraso = o.fechaPromesa ? difDias(o.fechaPromesa, hoy) : 0
     derecha = atraso > 0
       ? <p className="text-[13px] font-bold text-red-600 whitespace-nowrap">{atraso} día{atraso === 1 ? '' : 's'} de atraso</p>
       : <p className="text-[13px] font-semibold text-zinc-700 whitespace-nowrap">{o.fechaPromesa ? `Promesa ${difDias(hoy, o.fechaPromesa) === 0 ? 'hoy' : fc(o.fechaPromesa)}` : 'Sin fecha promesa'}</p>
     if (atraso > 0) borde = 'border-l-[3px] border-l-red-500'
-    tags.push(<Tag key="l" tono="zinc" Icon={FlaskConical}>{o.laboratorio || 'Laboratorio'}{o.fechaEnvioLab ? ` · enviada ${rel(o.fechaEnvioLab)}` : ''}</Tag>)
+    tags.push(<Tag key="l" tono="zinc" Icon={FlaskConical}>{verLab ? (o.laboratorio || 'Laboratorio') : 'En laboratorio'}{o.fechaEnvioLab ? ` · enviada ${rel(o.fechaEnvioLab)}` : ''}</Tag>)
   } else if (o.estado === 'en_camino') {
     derecha = <p className="text-[13px] font-semibold text-teal-700 whitespace-nowrap">En ruta</p>
     tags.push(<Tag key="t" tono="teal" Icon={Truck}>Recolectada{o.fechaRecogidaLab ? ` ${rel(o.fechaRecogidaLab)}` : ''}</Tag>)
   } else if (o.estado === 'en_sucursal') {
     derecha = <p className="text-[13px] font-bold text-amber-700 whitespace-nowrap">Por verificar</p>
     borde = 'border-l-[3px] border-l-amber-400'
-    tags.push(<Tag key="t" tono="amber" Icon={Package}>{o.laboratorio || 'Laboratorio'}</Tag>)
+    tags.push(<Tag key="t" tono="amber" Icon={Package}>{verLab && o.laboratorio ? o.laboratorio : 'Recibida en sucursal'}</Tag>)
   } else if (o.estado === 'problema') {
     derecha = <p className="text-[13px] font-bold text-red-600 whitespace-nowrap">Incidencia</p>
     borde = 'border-l-[3px] border-l-red-500'
@@ -480,9 +482,9 @@ const TXT_ESTADO: Record<string, string> = {
 }
 const TXT_RES: Record<string, string> = { avisado: 'notificado', sin_respuesta: 'sin respuesta', tel_incorrecto: 'teléfono incorrecto', visita: 'visita programada' }
 
-function Panel({ o, hoy, rol, esGestion, esMovil, info, dias, grupo, res, setRes, fechaVisita, setFechaVisita, obs, setObs, guardando,
+function Panel({ o, hoy, rol, esGestion, esMovil, verLab, info, dias, grupo, res, setRes, fechaVisita, setFechaVisita, obs, setObs, guardando,
   onGuardar, onCerrar, onPrint, onWA, onLlamar, onEntregar, onConforme, onIncidencia, onArchivar }: {
-  o: OrdenLab; hoy: string; rol: string; esGestion: boolean; esMovil: boolean; info?: InfoOrdenLab; dias: number; grupo: GrupoListo | null
+  o: OrdenLab; hoy: string; rol: string; esGestion: boolean; esMovil: boolean; verLab: boolean; info?: InfoOrdenLab; dias: number; grupo: GrupoListo | null
   res: Resultado | null; setRes: (r: Resultado | null) => void; fechaVisita: string; setFechaVisita: (s: string) => void
   obs: string; setObs: (s: string) => void; guardando: boolean
   onGuardar: () => void; onCerrar: () => void; onPrint: () => void; onWA: () => void; onLlamar: () => void; onEntregar: () => void
@@ -546,7 +548,7 @@ function Panel({ o, hoy, rol, esGestion, esMovil, info, dias, grupo, res, setRes
         <div className="grid grid-cols-2 gap-2">
           {listo
             ? <Dato t="Saldo pendiente" v={info ? (info.saldo > 0 ? $$(info.saldo) : 'Liquidado') : '…'} />
-            : <Dato t="Laboratorio" v={o.laboratorio || '—'} />}
+            : verLab ? <Dato t="Laboratorio" v={o.laboratorio || '—'} /> : <Dato t="Ingreso" v={o.fechaIngreso ? fc(o.fechaIngreso) : '—'} />}
           <Dato t={leerTelefono(o.telefono).valido && !leerTelefono(o.telefono).lada ? 'Teléfono · sin lada' : 'Teléfono'} v={o.telefono ? telefonoTexto(o.telefono) : 'Sin teléfono'} rojo={!telValido(o.telefono)} />
           {!listo && o.fechaPromesa && <Dato t="Fecha promesa" v={fc(o.fechaPromesa)} rojo={o.estado === 'en_laboratorio' && o.fechaPromesa < hoy} />}
           {!listo && o.folioVenta && <Dato t="Venta" v={o.folioVenta} />}
@@ -832,7 +834,7 @@ function ModalIncidencia({ o, onCerrar, onReportar }: { o: OrdenLab; onCerrar: (
       pie={<><button onClick={onCerrar} className={bSec}>Cancelar</button>
         <button disabled={!ok} onClick={() => onReportar(`${mot}${det.trim() ? ` · ${det.trim()}` : ''}`.toUpperCase())}
           className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-red-200 bg-white text-red-600 text-[13px] font-semibold hover:bg-red-50 disabled:opacity-40"><AlertTriangle className="w-4 h-4" />Reportar</button></>}>
-      <div><p className="text-sm font-semibold text-zinc-900">{o.paciente}</p><p className="text-xs text-zinc-500">{o.folio} · {o.laboratorio || 'Laboratorio'}</p></div>
+      <div><p className="text-sm font-semibold text-zinc-900">{o.paciente}</p><p className="text-xs text-zinc-500">{o.folio} · {o.tipoMica}</p></div>
       <div>
         <p className="text-xs font-semibold text-zinc-500 mb-1.5">Motivo</p>
         <div className="grid grid-cols-2 gap-1.5">
