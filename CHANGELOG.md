@@ -2,6 +2,10 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.23.0 (21 dic 2026)
+- Finanzas → Descargar análisis: ahora por mes, por fechas específicas o todo el histórico de un jalón. Propone el periodo que se está viendo.
+- El paquete lee todos los registros del periodo (antes cada consulta se cortaba en 1,000 filas).
+
 ## v2.22.3 (17 dic 2026)
 - Laboratorio confidencial: el nombre del laboratorio y sus costos solo los ven el administrador y el repartidor. A gerente y vendedoras ya no se les muestra ni se les envía (Laboratorio, Expedientes y reimpresión desde Ventas).
 

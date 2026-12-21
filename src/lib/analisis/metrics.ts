@@ -42,6 +42,12 @@ const CAT_INVERSION = ['compras']   // compras de inventario/activos (no es gast
 export type Metrics = ReturnType<typeof computeMetrics>
 
 export function computeMetrics(d: MesData) {
+  // Días del periodo (YYYY-MM-DD), sirve para un mes, un rango o el histórico completo
+  const fechasPeriodo: string[] = []
+  for (let t = Date.UTC(+d.fechaIni.slice(0, 4), +d.fechaIni.slice(5, 7) - 1, +d.fechaIni.slice(8, 10)),
+    fin = Date.UTC(+d.fechaFin.slice(0, 4), +d.fechaFin.slice(5, 7) - 1, +d.fechaFin.slice(8, 10)); t <= fin; t += 864e5) {
+    fechasPeriodo.push(new Date(t).toISOString().slice(0, 10))
+  }
   // ── Clasificación de ventas ──
   const ventasReales = d.ventas.filter(v => v.estado !== 'cancelada' && !v.es_cotizacion)
   const canceladas   = d.ventas.filter(v => v.estado === 'cancelada')
@@ -120,11 +126,12 @@ export function computeMetrics(d: MesData) {
   }
   const overheadTotal = gastosOperativos.filter(g => !SUCS.includes(g.sucursal)).reduce((s, g) => s + num(g.monto), 0)
   const cobradoSuc3 = SUCS.reduce((s, x) => s + (cobradoSuc[x] || 0), 0)
-  const metaMes = (suc: string) => {
-    const mm = `${d.anio}-${String(d.mes0 + 1).padStart(2, '0')}`
+  // Meta del periodo: suma de las metas mensuales de los meses que abarca
+  const mesesPeriodo = [...new Set(fechasPeriodo.map(f => f.slice(0, 7)))]
+  const metaMes = (suc: string) => mesesPeriodo.reduce((s, mm) => {
     const m = d.metas.find(x => x.sucursal === suc && String(x.mes).startsWith(mm))
-    return m ? num(m.meta) : 0
-  }
+    return s + (m ? num(m.meta) : 0)
+  }, 0)
   const porSucursal = SUCS.map(s => {
     const ing = r2(cobradoSuc[s] || 0)
     const lab = r2(labSuc[s] || 0)
@@ -349,9 +356,7 @@ export function computeMetrics(d: MesData) {
   })).sort((x, y) => (y.margen ?? -1) - (x.margen ?? -1))
 
   // ── Tendencias (misma fuente y criterios que Resumen; facturado por fecha de venta, cobrado por fecha de pago) ──
-  const dias = new Date(d.anio, d.mes0 + 1, 0).getDate()
-  const porDia = Array.from({ length: dias }, (_, i) => {
-    const fecha = `${d.anio}-${String(d.mes0 + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`
+  const porDia = fechasPeriodo.map(fecha => {
     const fac = ventasReales.filter(v => diaLocal(v.created_at) === fecha)
     const cob = d.pagos.filter(p => diaLocal(p.created_at) === fecha).reduce((s, p) => s + num(p.monto), 0)
     return {
@@ -409,9 +414,8 @@ export function computeMetrics(d: MesData) {
   const diasSinCorte: string[] = []
   for (const s of SUCS) {
     const dset = new Set(d.cortes.filter(c => c.sucursal === s).map(c => c.fecha))
-    for (let i = 1; i <= dias; i++) {
-      const f = `${d.anio}-${String(d.mes0 + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`
-      if (f <= d.fechaFin && !dset.has(f)) diasSinCorte.push(`${s} · ${f}`)
+    for (const f of fechasPeriodo) {
+      if (!dset.has(f)) diasSinCorte.push(`${s} · ${f}`)
     }
   }
   // Garantías con fecha fuera del mes (fecha de orden)

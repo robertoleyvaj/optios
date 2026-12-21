@@ -172,11 +172,20 @@ function FinanzasPage() {
   const [anMes,  setAnMes]  = useState(ahora.getMonth() + 1)   // 1-12
   const [generando, setGenerando] = useState(false)
   const [errAnalisis, setErrAnalisis] = useState('')
+  const [anModo, setAnModo] = useState<'mes' | 'rango' | 'todo'>('mes')
+  const [anDesde, setAnDesde] = useState('')
+  const [anHasta, setAnHasta] = useState('')
+  const abrirAnalisis = () => {
+    const r = getDateRange(periodo, desde, hasta)   // propone el periodo que se está viendo
+    setAnDesde(r.inicio); setAnHasta(r.fin); setErrAnalisis(''); setModalAnalisis(true)
+  }
 
   const generarAnalisis = async () => {
+    if (anModo === 'rango' && (!anDesde || !anHasta || anDesde > anHasta)) { setErrAnalisis('Revise las fechas del periodo.'); return }
     setGenerando(true); setErrAnalisis('')
     try {
-      const res = await fetch(`/api/finanzas/analisis-mensual?anio=${anAnio}&mes=${anMes}`)
+      const qs = anModo === 'todo' ? 'todo=1' : anModo === 'rango' ? `desde=${anDesde}&hasta=${anHasta}` : `anio=${anAnio}&mes=${anMes}`
+      const res = await fetch(`/api/finanzas/analisis-mensual?${qs}`)
       if (!res.ok) {
         let msg = `Error ${res.status}`
         try { const j = await res.json(); msg = j.error || msg } catch {}
@@ -186,7 +195,8 @@ function FinanzasPage() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `Analisis_OptiOS_${anAnio}-${String(anMes).padStart(2, '0')}.zip`
+      const nombre = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1]
+      a.download = nombre ?? `Analisis_OptiOS_${anAnio}-${String(anMes).padStart(2, '0')}.zip`
       document.body.appendChild(a); a.click(); a.remove()
       URL.revokeObjectURL(url)
       setModalAnalisis(false)
@@ -482,9 +492,9 @@ function FinanzasPage() {
             </div>
           )}
           {/* Generar análisis mensual (Excel para IA) */}
-          <button onClick={() => setModalAnalisis(true)}
+          <button onClick={abrirAnalisis}
             className="flex items-center gap-1.5 border border-zinc-200 text-zinc-700 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-zinc-50">
-            <FileDown className="w-3.5 h-3.5" /> Análisis mensual
+            <FileDown className="w-3.5 h-3.5" /> Descargar análisis
           </button>
           {/* Agregar gasto */}
           <button onClick={() => setModal(true)}
@@ -506,13 +516,36 @@ function FinanzasPage() {
             <div className="bg-[#0B0E14] px-6 py-5">
               <div className="flex items-center gap-2 mb-1">
                 <FileDown className="w-4 h-4 text-[#2DD4BF]" />
-                <span className="text-[#2DD4BF] text-xs font-semibold tracking-wide uppercase">Análisis mensual</span>
+                <span className="text-[#2DD4BF] text-xs font-semibold tracking-wide uppercase">Análisis financiero</span>
               </div>
               <h2 className="text-white text-lg font-semibold tracking-tight">Generar paquete para IA</h2>
-              <p className="text-white/50 text-[13px] mt-1">Descarga un Excel completo + instrucciones para subirlo a ChatGPT o Claude y pedir el análisis gerencial.</p>
+              <p className="text-white/50 text-[13px] mt-1">Excel completo (resumen, estado de resultados, ventas, pagos y gastos) más instrucciones para pedir el análisis a ChatGPT o Claude.</p>
             </div>
             <div className="p-5 space-y-4">
-              <div className="flex gap-3">
+              <div className="grid grid-cols-3 bg-zinc-100 rounded-lg p-1 gap-0.5">
+                {([['mes', 'Un mes'], ['rango', 'Fechas específicas'], ['todo', 'Todo']] as const).map(([k, l]) => (
+                  <button key={k} onClick={() => { setAnModo(k); setErrAnalisis('') }}
+                    className={`py-1.5 rounded-md text-xs font-semibold transition-all ${anModo === k ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500 hover:text-zinc-700'}`}>{l}</button>
+                ))}
+              </div>
+              {anModo === 'rango' && (
+                <div className="flex gap-3">
+                  <div className="flex-1">
+                    <label className="block text-xs font-semibold text-zinc-500 mb-1">Desde</label>
+                    <input type="date" value={anDesde} max={anHasta || undefined} onChange={e => setAnDesde(e.target.value)}
+                      className="w-full border border-zinc-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30" />
+                  </div>
+                  <div className="flex-1">
+                    <label className="block text-xs font-semibold text-zinc-500 mb-1">Hasta</label>
+                    <input type="date" value={anHasta} min={anDesde || undefined} onChange={e => setAnHasta(e.target.value)}
+                      className="w-full border border-zinc-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30" />
+                  </div>
+                </div>
+              )}
+              {anModo === 'todo' && (
+                <p className="text-[13px] text-zinc-600 bg-zinc-50 rounded-lg px-3 py-2.5">Incluye todos los movimientos registrados, desde el primero hasta hoy.</p>
+              )}
+              {anModo === 'mes' && <div className="flex gap-3">
                 <div className="flex-1">
                   <label className="block text-xs font-semibold text-zinc-500 mb-1">Mes</label>
                   <select value={anMes} onChange={e => setAnMes(Number(e.target.value))}
@@ -528,7 +561,7 @@ function FinanzasPage() {
                     {[0, 1, 2].map(k => ahora.getFullYear() - k).map(y => <option key={y} value={y}>{y}</option>)}
                   </select>
                 </div>
-              </div>
+              </div>}
               {errAnalisis && <p className="text-[13px] text-red-600 bg-red-50 rounded px-3 py-2">{errAnalisis}</p>}
               <button onClick={generarAnalisis} disabled={generando}
                 className="w-full flex items-center justify-center gap-2 bg-[#0D9488] text-white py-2.5 rounded-lg text-sm font-semibold hover:bg-[#0B7C72] disabled:opacity-60">
@@ -536,11 +569,11 @@ function FinanzasPage() {
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Generando…</>
                   : <><FileDown className="w-4 h-4" /> Descargar paquete (.zip)</>}
               </button>
-              <p className="text-[11px] text-zinc-400 text-center">Puede tardar unos segundos mientras reúne y concilia los datos del mes.</p>
-              <a href={`/dashboard/finanzas/pendientes?anio=${anAnio}&mes=${anMes}`}
+              <p className="text-[11px] text-zinc-400 text-center">{anModo === 'todo' ? 'El histórico completo puede tardar hasta un minuto.' : 'Puede tardar unos segundos mientras reúne y concilia los datos.'}</p>
+              {anModo === 'mes' && <a href={`/dashboard/finanzas/pendientes?anio=${anAnio}&mes=${anMes}`}
                 className="block text-center text-xs font-semibold text-[#0D9488] hover:underline pt-1">
                 ¿Sale PARCIAL? Corrige los pendientes del cierre →
-              </a>
+              </a>}
             </div>
           </div>
         </div>

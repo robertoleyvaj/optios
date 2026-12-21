@@ -62,7 +62,7 @@ export function buildWorkbook(d: MesData, m: Metrics): ExcelJS.Workbook {
   const estadoRow = port.addRow([`ESTADO DEL ARCHIVO: ${m.estadoArchivo}`])
   estadoRow.font = { bold: true, size: 14, color: { argb: m.estadoArchivo === 'CONFIABLE' ? 'FF059669' : m.estadoArchivo === 'PARCIAL' ? 'FFB45309' : 'FFCC0000' } }
   port.addRow([])
-  addKpis(port, `Análisis mensual — ${d.mesLabel}`, [
+  addKpis(port, `${d.esMes ? 'Análisis mensual' : 'Análisis del periodo'} — ${d.mesLabel}`, [
     ['Generado', new Date().toLocaleString('es-MX', { timeZone: 'America/Tijuana' })],
     ['Periodo', `${d.fechaIni} → ${d.fechaFin} (America/Tijuana)`],
     ['Sucursales', SUCS.join(', ')],

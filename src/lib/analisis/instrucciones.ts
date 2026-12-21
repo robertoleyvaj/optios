@@ -17,14 +17,14 @@ export function buildInstrucciones(d: MesData, m: Metrics): string {
   if (cal.fuentesConError.length) faltantes.push(`- Fuentes con error de lectura: ${cal.fuentesConError.join('; ')}.`)
   if (!faltantes.length) faltantes.push('- Sin faltantes graves detectados este mes.')
 
-  return `# INSTRUCCIONES PARA IA — Análisis mensual OptiOS
+  return `# INSTRUCCIONES PARA IA — Análisis ${d.esMes ? 'mensual' : 'del periodo'} OptiOS
 
 ## ESTADO DEL ARCHIVO: ${m.estadoArchivo}
 ${m.estadoArchivo !== 'CONFIABLE' ? 'Hay diferencias o datos faltantes. Trata las cifras marcadas como aproximadas y revisa la hoja "0. Conciliación" y "16. Calidad" antes de concluir.' : 'Los controles cruzados cuadran.'}
 
 ## Periodo
 **${d.mesLabel}** · ${d.fechaIni} → ${d.fechaFin} · Zona horaria America/Tijuana.
-Sucursales: Baja Visión, 5 de Mayo, Plaza Laureles. Acompaña a \`Analisis_${d.anio}-${String(d.mes0 + 1).padStart(2, '0')}.xlsx\`.
+Sucursales: Baja Visión, 5 de Mayo, Plaza Laureles. Acompaña a \`Analisis_${d.slug}.xlsx\`.${d.esMes ? '' : '\n**Nota:** este archivo cubre un periodo personalizado, no un mes calendario. Donde el texto o las hojas dicen "mes", léelo como "periodo". No hay cierre mensual, así que el estado puede salir PARCIAL aunque los datos estén completos; las metas son la suma de las metas mensuales de los meses que abarca.'}
 
 ## Concepto clave: DEVENGADO vs CAJA (no son lo mismo)
 - **Devengado (contable):** facturación del mes − costos de esas ventas − gastos del mes. Mide si el negocio ganó.
