@@ -32,6 +32,7 @@ Sucursales: Baja Visión, 5 de Mayo, Plaza Laureles. Acompaña a \`Analisis_${d.
 El archivo muestra AMBOS por separado. No los llames a los dos "utilidad neta".
 
 ## Reglas importantes de este negocio
+- **Caja ≠ Finanzas:** los movimientos de caja (gastos e ingresos del cajón, retiros y bonos pagados desde la caja) NO entran en ninguna cifra financiera; la caja se cuadra en sus cortes. Aparecen solo como referencia al final de la hoja "6. Egresos". No los sumes ni los restes.
 - **Retiros del propietario** (categoría \`retiro_admin\`): dinero que el dueño saca de la caja para otros fines. **NO es un gasto operativo**; solo reduce el efectivo disponible. Nunca lo restes de la utilidad operativa.
 - **Movimientos "por aclarar"** (categoría \`otros\` / concepto genérico "Otro"): sin clasificar. **No se cuentan** como gasto ni como retiro hasta tener categoría válida. Aparecen en "6. Egresos" y en "16. Calidad".
 - **Compras de inventario/activos** (categoría \`compras\`): inversión, no gasto operativo del mes.

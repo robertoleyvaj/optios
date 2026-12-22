@@ -218,7 +218,7 @@ export function buildWorkbook(d: MesData, m: Metrics): ExcelJS.Workbook {
     { header: 'Concepto', key: 'concepto', width: 34 }, { header: 'Monto', key: 'monto', money: true },
     { header: 'Método', key: 'metodo' }, { header: 'Sucursal', key: 'sucursal' },
   ], m.inversionRows.map((g: Row) => ({ fecha: g.fecha, categoria: g.categoria, concepto: g.concepto, monto: Number(g.monto) || 0, metodo: g.metodo_pago, sucursal: g.sucursal })), egr.rowCount + 1, false)
-  egr.addRow([]); egr.addRow(['RETIROS DEL PROPIETARIO (afectan caja, NO son gasto)']).font = { bold: true, size: 12 }
+  egr.addRow([]); egr.addRow(['RETIROS DEL PROPIETARIO registrados en Finanzas (NO son gasto)']).font = { bold: true, size: 12 }
   addTable(egr, [
     { header: 'Fecha', key: 'fecha', width: 12 }, { header: 'Concepto', key: 'concepto', width: 34 },
     { header: 'Monto', key: 'monto', money: true }, { header: 'Sucursal', key: 'sucursal' },
@@ -229,6 +229,12 @@ export function buildWorkbook(d: MesData, m: Metrics): ExcelJS.Workbook {
     { header: 'Monto', key: 'monto', money: true }, { header: 'Método', key: 'metodo' },
     { header: 'Sucursal', key: 'sucursal' }, { header: 'Es caja', key: 'esCaja' }, { header: 'Registró', key: 'registro' },
   ], m.porAclararRows.map((g: Row) => ({ fecha: g.fecha, concepto: g.concepto, monto: Number(g.monto) || 0, metodo: g.metodo_pago, sucursal: g.sucursal, esCaja: g.es_caja === true ? 'sí' : 'no', registro: g.empleado_id || '' })), egr.rowCount + 1, false)
+  egr.addRow([]); egr.addRow(['MOVIMIENTOS DE CAJA (informativo: NO afectan finanzas; se cuadran en el corte de caja)']).font = { bold: true, size: 12, color: { argb: 'FF71717A' } }
+  addTable(egr, [
+    { header: 'Fecha', key: 'fecha', width: 12 }, { header: 'Categoría', key: 'categoria', width: 16 },
+    { header: 'Concepto', key: 'concepto', width: 34 }, { header: 'Monto', key: 'monto', money: true },
+    { header: 'Método', key: 'metodo' }, { header: 'Sucursal', key: 'sucursal' },
+  ], m.cajaRows.map((g: Row) => ({ fecha: g.fecha, categoria: g.categoria, concepto: g.concepto, monto: Number(g.monto) || 0, metodo: g.metodo_pago, sucursal: g.sucursal })), egr.rowCount + 1, false)
 
   // ── 7. Productividad ──
   const prod = wb.addWorksheet('7. Productividad')
@@ -322,7 +328,7 @@ export function buildWorkbook(d: MesData, m: Metrics): ExcelJS.Workbook {
   const nom = wb.addWorksheet('12. Nómina y comisiones')
   addTable(nom, [
     { header: 'Categoría', key: 'categoria', width: 24 }, { header: 'Pagado (empresa)', key: 'pagadoEmpresa', money: true },
-    { header: 'Pagado (caja)', key: 'pagadoCaja', money: true },
+    { header: 'Del cajón (informativo, no suma)', key: 'pagadoCaja', money: true },
   ], m.nomina)
 
   // ── 13. Caja y métodos ──

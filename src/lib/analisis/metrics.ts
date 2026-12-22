@@ -82,12 +82,16 @@ export function computeMetrics(d: MesData) {
   const esInventario = (g: Row) => CAT_INVERSION.includes(g.categoria)
     || (g.categoria === 'proveedores' && RX_INVENTARIO.test(String(g.concepto ?? '')))
 
-  const retirosRows    = d.gastos.filter(g => g.categoria === CAT_RETIRO)                 // dueño (no es gasto)
-  const porAclararRows = d.gastos.filter(g => esOtroGenerico(g) && g.categoria !== CAT_RETIRO)
-  const inversionRows  = d.gastos.filter(g => esInventario(g) && g.categoria !== CAT_RETIRO && !esOtroGenerico(g))
+  // REGLA: lo que pasa en caja (es_caja = true) NO afecta Finanzas. La caja se cuadra en sus cortes.
+  // Solo los egresos registrados en Finanzas / Pagos (es_caja = false) entran en las cifras financieras.
+  const gastosFin = d.gastos.filter(g => !esCaja(g))
+  const cajaRows  = d.gastos.filter(esCaja)                                                   // informativo
+  const retirosRows    = gastosFin.filter(g => g.categoria === CAT_RETIRO)                 // dueño (no es gasto)
+  const porAclararRows = gastosFin.filter(g => esOtroGenerico(g) && g.categoria !== CAT_RETIRO)
+  const inversionRows  = gastosFin.filter(g => esInventario(g) && g.categoria !== CAT_RETIRO && !esOtroGenerico(g))
   // Gasto operativo = entró por Finanzas (no caja), no es retiro, ni "otros", ni inversión de inventario
-  const gastosOperativos = d.gastos.filter(g =>
-    !esCaja(g) && g.categoria !== CAT_RETIRO && !esOtroGenerico(g) && !esInventario(g))
+  const gastosOperativos = gastosFin.filter(g =>
+    g.categoria !== CAT_RETIRO && !esOtroGenerico(g) && !esInventario(g))
 
   const totalRetiros    = r2(retirosRows.reduce((s, g) => s + num(g.monto), 0))
   const totalPorAclarar = r2(porAclararRows.reduce((s, g) => s + num(g.monto), 0))
@@ -100,7 +104,7 @@ export function computeMetrics(d: MesData) {
   const totalAclararCaja = r2(porAclararCaja.reduce((s, g) => s + num(g.monto), 0))
   const totalAclararNoCaja = r2(totalPorAclarar - totalAclararCaja)
   // Movimientos en USD (verificar tipo de cambio; el campo monto puede NO estar en MXN)
-  const usdRows = d.gastos.filter(esUSD)
+  const usdRows = gastosFin.filter(esUSD)
   const movimientosUSD = { registros: usdRows.length, monto: r2(usdRows.reduce((s, g) => s + num(g.monto), 0)) }
 
   // ── Resultados ──
@@ -482,7 +486,7 @@ export function computeMetrics(d: MesData) {
     garantiasDet, garantiasResumen, ordenesSinCostoDet, otrosIngresosCajaDet, nomina, cajaResumen,
     invConsumibles, invArmazones, armazonesRent, porDia, porHora,
     conciliacion, checks, calidad,
-    retirosRows, porAclararRows, inversionRows, gastosOperativos,
+    retirosRows, porAclararRows, inversionRows, gastosOperativos, cajaRows,
     itemsPorVenta, piezasVenta, descuentoVenta,
   }
 }

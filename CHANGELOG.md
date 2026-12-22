@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.23.2 (21 dic 2026)
+- Análisis financiero: los movimientos de caja (es_caja) ya no entran en ninguna cifra (retiros, compras y "por aclarar" que salieron del cajón). Quedan solo como referencia al final de "6. Egresos". Ahora cuadra con la pantalla de Finanzas.
+
 ## v2.23.1 (21 dic 2026)
 - Encargos para Sergio: solo se muestran los pendientes; los comprados ya no aparecen en Finanzas ni Inventario.
 
