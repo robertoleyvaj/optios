@@ -1,7 +1,7 @@
 'use client'
 // Encargos para Sergio. Se usa en Finanzas (admin) e Inventario (admin y gerente).
 // Al comprarlo, Sergio registra el gasto desde su app y se agrega solo a los egresos.
-// A la gerente la API no le manda montos: aquí solo se ve "Comprado" con la fecha.
+// Solo muestra los pendientes; al comprarse desaparecen de aquí (Sergio conserva su historial).
 import { useEffect, useState } from 'react'
 import { ClipboardList, Plus, X } from 'lucide-react'
 import { SUCURSALES_RUTA, type Encargo } from '@/lib/ruta'
@@ -42,7 +42,6 @@ export default function EncargosAdmin({ onCambio }: { onCambio?: () => void }) {
   }
 
   const pend = encargos.filter(e => e.estado === 'pendiente')
-  const recientes = encargos.filter(e => e.estado === 'comprado').slice(0, 3)
 
   return (
     <div className="bg-white rounded-lg border border-zinc-200/80 p-4">
@@ -59,7 +58,7 @@ export default function EncargosAdmin({ onCambio }: { onCambio?: () => void }) {
       </div>
       {sinTabla && <p className="text-xs text-amber-600 mt-2">Falta correr el SQL de encargos (ruta_1_encargos.sql).</p>}
 
-      {(pend.length > 0 || recientes.length > 0) && (
+      {pend.length > 0 && (
         <div className="mt-3 divide-y divide-zinc-100">
           {pend.map(e => (
             <div key={e.id} className="flex items-center justify-between gap-2 py-2">
@@ -71,15 +70,6 @@ export default function EncargosAdmin({ onCambio }: { onCambio?: () => void }) {
                 <span className="text-[11px] text-amber-600 font-medium">Pendiente</span>
                 <button onClick={() => cancelar(e.id)} title="Cancelar" className="p-1 rounded text-zinc-300 hover:text-red-500 hover:bg-red-50"><X className="w-3.5 h-3.5" /></button>
               </div>
-            </div>
-          ))}
-          {recientes.map(e => (
-            <div key={e.id} className="flex items-center justify-between gap-2 py-2">
-              <div className="min-w-0">
-                <p className="text-sm text-zinc-500 truncate">{e.descripcion}</p>
-                <p className="text-[11px] text-zinc-400">Comprado {fechaCorta(e.comprado_at)}{e.metodo_pago ? ` · ${e.metodo_pago === 'transferencia' ? 'transferencia' : 'efectivo'}` : ''}</p>
-              </div>
-              {e.monto != null && <span className="text-sm font-semibold text-zinc-600 tabular-nums">${Number(e.monto).toLocaleString('es-MX')}</span>}
             </div>
           ))}
         </div>

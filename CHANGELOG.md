@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.23.1 (21 dic 2026)
+- Encargos para Sergio: solo se muestran los pendientes; los comprados ya no aparecen en Finanzas ni Inventario.
+
 ## v2.23.0 (21 dic 2026)
 - Finanzas → Descargar análisis: ahora por mes, por fechas específicas o todo el histórico de un jalón. Propone el periodo que se está viendo.
 - El paquete lee todos los registros del periodo (antes cada consulta se cortaba en 1,000 filas).
