@@ -168,6 +168,7 @@ export default function Header({ onMenuClick }: { onMenuClick?: () => void }) {
       const u = raw ? JSON.parse(raw) : {}
       localStorage.setItem('optios_demo_user', JSON.stringify({ ...u, sucursal: nueva, checkInDate: todayISO }))
     } catch { /* noop */ }
+    window.dispatchEvent(new Event('sucursal-cambio'))   // avisa a lo que depende de la sucursal (tareas del Inicio)
     // Empleadas (no admin/gerente): dejar registrado el check-in del día en la sucursal nueva,
     // para que no se revierta y quede reflejado en todo el sistema.
     if (!esAdminOGerente && usuario.nombre) {

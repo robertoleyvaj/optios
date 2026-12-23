@@ -27,7 +27,8 @@ export function useTareasSeparar() {
     const t = setInterval(cargar, 60000)
     const f = () => { cargar() }
     window.addEventListener('tareas-separar', f)
-    return () => { clearTimeout(t0); clearInterval(t); window.removeEventListener('tareas-separar', f) }
+    window.addEventListener('sucursal-cambio', f)
+    return () => { clearTimeout(t0); clearInterval(t); window.removeEventListener('tareas-separar', f); window.removeEventListener('sucursal-cambio', f) }
   }, [cargar])
   return { tareas, recargar: cargar }
 }
