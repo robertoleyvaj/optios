@@ -2,6 +2,16 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.24.0 (23 dic 2026)
+- Tarea "Separe de exhibición": cuando se vende un armazón en Verly o GON, la sucursal donde está la pieza lo ve en su Inicio (número rojo en el menú) con marca, modelo, color, medidas y SKU, y marca "Listo". Sin datos de la venta.
+- Verly y GON ahora descuentan también los armazones del inventario viejo (existencia por modelo).
+- Requiere separar_armazon.sql en la base de la tienda en línea.
+
+## v2.23.3 (22 dic 2026)
+- Revisión anual: solo pacientes que compraron lentes graduados (micas), en OptiOS u OptikSoft. Ya no entra quien solo se examinó o compró armazón, accesorios o servicios.
+- Muestra qué compró. Las pasadas solo del mes en curso (máximo 3 semanas): en enero solo salen los de enero.
+- Requiere seguimiento_4_revision_anual.sql.
+
 ## v2.23.2 (21 dic 2026)
 - Análisis financiero: los movimientos de caja (es_caja) ya no entran en ninguna cifra (retiros, compras y "por aclarar" que salieron del cajón). Quedan solo como referencia al final de "6. Egresos". Ahora cuadra con la pantalla de Finanzas.
 

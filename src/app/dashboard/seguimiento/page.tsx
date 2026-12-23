@@ -1,7 +1,7 @@
 'use client'
 // Expedientes → Seguimiento: las llamadas de la semana.
 // Confirmar citas de primera vez, seguimientos (citas de Revisión con número y los que no vinieron),
-// revisión anual (pacientes que se examinaron esta semana de años anteriores, incluye OptikSoft).
+// revisión anual (cumplen un año de su última compra de lentes graduados, OptiOS u OptikSoft).
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Loader2, Phone, MessageCircle, Check, ChevronRight, ChevronDown, X, CalendarCheck, CalendarX2, CalendarClock, Ban, PhoneOff, Voicemail, Clock, TriangleAlert, ArrowLeft } from 'lucide-react'
@@ -37,7 +37,7 @@ const RES: Record<string, string> = {
 const SECCIONES: { k: Item['grupo']; t: string; d: string }[] = [
   { k: 'cita', t: 'Confirmar citas', d: 'Citas de examen de esta semana en la Agenda (primera vez o pacientes que regresan)' },
   { k: 'seg', t: 'Seguimientos', d: 'Citas de seguimiento de esta semana y quienes no llegaron a la suya' },
-  { k: 'anual', t: 'Revisión anual', d: 'Se cumple un año de su última compra de lentes (o de su examen, si viene de OptikSoft)' },
+  { k: 'anual', t: 'Revisión anual', d: 'Se cumple un año de su última compra de lentes graduados' },
   { k: 'nocompro', t: 'No compraron', d: 'Cotizaron o se examinaron en los últimos 30 días y todavía no compran' },
 ]
 

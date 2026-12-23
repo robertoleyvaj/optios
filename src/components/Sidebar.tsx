@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useRouter } from 'next/navigation'
 import { useState, useEffect } from 'react'
+import { useTareasSeparar } from '@/hooks/useTareasSeparar'
 import { APP_VERSION_FULL, APP_BUILD_TITLE } from '@/lib/version'
 import { createClient } from '@/lib/supabase/client'
 import { PhoneCall, CalendarClock,
@@ -157,6 +158,7 @@ export default function Sidebar({
 
   // Mensajes no leídos → badge rojo en Inbox
   const [noLeidos, setNoLeidos] = useState(0)
+  const { tareas: tareasSeparar } = useTareasSeparar()
   useEffect(() => {
     if (!usuario.nombre) return
     const load = async () => {
@@ -264,6 +266,11 @@ export default function Sidebar({
               >
                 <Icon className={`w-[16px] h-[16px] flex-shrink-0 ${isParentActive && !pronto ? 'text-[#0D9488]' : 'text-zinc-400'}`} />
                 <span className="flex-1">{item.label}</span>
+                {item.key === 'dashboard' && tareasSeparar.length > 0 && (
+                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10.5px] font-bold flex items-center justify-center">
+                    {tareasSeparar.length}
+                  </span>
+                )}
                 {item.key === 'inbox' && noLeidos > 0 && (
                   <span className="min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
                     {noLeidos}

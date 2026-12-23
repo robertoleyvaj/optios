@@ -48,13 +48,18 @@ export async function GET(req: NextRequest) {
     // "No vino": solo si no tiene otra cita después
     const novino = ((nR.data ?? []) as Cita[]).filter(c => !futuras.some(f => f.paciente_id && f.paciente_id === c.paciente_id && f.fecha > c.fecha))
 
-    // 2) Revisión anual (esta semana) y de las 3 semanas pasadas
+    // 2) Revisión anual: solo quien compró lentes graduados (micas). Esta semana + las pasadas
+    //    del mes en curso (máximo 3 semanas atrás). Así en enero solo salen los de enero.
+    const inicioMes = hoy.slice(0, 8) + '01'
+    const iniPasadas = sumar(lunes, -21) > inicioMes ? sumar(lunes, -21) : inicioMes
     const [aR, pR] = await Promise.all([
       sb.rpc('seg_revision_anual', { p_ini: lunes, p_fin: domingo }),
-      sb.rpc('seg_revision_anual', { p_ini: sumar(lunes, -21), p_fin: sumar(lunes, -1) }),
+      iniPasadas <= sumar(lunes, -1)
+        ? sb.rpc('seg_revision_anual', { p_ini: iniPasadas, p_fin: sumar(lunes, -1) })
+        : Promise.resolve({ data: [], error: null }),
     ])
     if (aR.error) return NextResponse.json({ ok: false, sinTablas: true, error: aR.error.message })
-    type Anual = { paciente_id: string; ultima: string; aniversario: string; origen?: string }
+    type Anual = { paciente_id: string; ultima: string; aniversario: string; origen?: string; compra?: string | null }
     const anuales = [...((aR.data ?? []) as Anual[]).map(x => ({ ...x, pasada: false })),
       ...((pR.data ?? []) as Anual[]).map(x => ({ ...x, pasada: true }))]
 
@@ -142,7 +147,7 @@ export async function GET(req: NextRequest) {
       const e = estado(clave)
       if (a.pasada && e.est === 'hecho') continue   // de semanas pasadas solo lo que quedó pendiente
       items.push({ ...e, clave, tipo: 'anual', grupo: a.pasada ? 'pasada' : 'anual', paciente_id: a.paciente_id, cita_id: null, nombre: p.nombre || 'Sin nombre', telefono: p.telefono, sucursal: p.sucursal,
-        fecha: a.aniversario, hora: null, detalle: 'Revisión anual', sub: a.origen === 'examen' ? `Último examen ${a.ultima} (OptikSoft)` : `Última compra de lentes ${a.ultima}`, numero_malo: false })
+        fecha: a.aniversario, hora: null, detalle: 'Revisión anual', sub: `Compró ${a.ultima}${a.compra ? ` · ${a.compra.length > 70 ? a.compra.slice(0, 70) + '…' : a.compra}` : ''}`, numero_malo: false })
     }
     for (const c of cotizaciones) {
       const p = c.paciente_id ? pac.get(c.paciente_id) : undefined

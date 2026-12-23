@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import TareasSeparar from '@/components/TareasSeparar'
 import {
   Search,
   ShoppingCart,
@@ -294,6 +295,9 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-4 lg:h-full">
+
+      {/* ── Tareas pendientes de la sucursal (p. ej. separar un armazón vendido en línea) ── */}
+      <TareasSeparar />
 
       {/* ── Selector de sucursal (admin/gerente con "Todas") ─────────────── */}
       {esTodas && (

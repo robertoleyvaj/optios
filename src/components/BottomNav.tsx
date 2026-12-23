@@ -4,6 +4,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { useTareasSeparar } from '@/hooks/useTareasSeparar'
 import { useEscribiendo } from '@/hooks/useEscribiendo'
 import { LayoutDashboard, FolderOpen, Plus, FlaskConical, Menu, Package, Home, ClipboardList, ListChecks, Wallet, CalendarDays, PieChart, MoreHorizontal } from 'lucide-react'
 
@@ -50,6 +51,7 @@ export default function BottomNav({ onMas, menuAbierto }: { onMas: () => void; m
   const pathname = usePathname()
   const escribiendo = useEscribiendo()   // con el teclado abierto la barra se esconde para no tapar el campo
   const [rol, setRol] = useState<Rol>('vendedor')
+  const { tareas: tareasSeparar } = useTareasSeparar()
   useEffect(() => {
     try { const u = JSON.parse(localStorage.getItem('optios_demo_user') || '{}'); if (u.rol) setRol(u.rol) } catch { /* noop */ }
   }, [])
@@ -77,8 +79,11 @@ export default function BottomNav({ onMas, menuAbierto }: { onMas: () => void; m
             </Link>
           )
           return (
-            <Link key={it.href} href={it.href} className="flex-1 flex flex-col items-center justify-center gap-1 active:scale-95 transition-transform">
+            <Link key={it.href} href={it.href} className="relative flex-1 flex flex-col items-center justify-center gap-1 active:scale-95 transition-transform">
               <Icon className={`w-[22px] h-[22px] ${on ? 'text-[#0D9488]' : 'text-zinc-400'}`} strokeWidth={on ? 2.2 : 1.8} />
+              {it.href === '/dashboard' && tareasSeparar.length > 0 && (
+                <span className="absolute top-1.5 left-1/2 ml-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">{tareasSeparar.length}</span>
+              )}
               <span className={`text-[10px] ${on ? 'text-[#0D9488] font-semibold' : 'text-zinc-500 font-medium'}`}>{it.label}</span>
             </Link>
           )
