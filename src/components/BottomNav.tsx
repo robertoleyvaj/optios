@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { useTareasSeparar } from '@/hooks/useTareasSeparar'
 import { useEscribiendo } from '@/hooks/useEscribiendo'
-import { LayoutDashboard, FolderOpen, Plus, FlaskConical, Menu, Package, Home, ClipboardList, ListChecks, Wallet, CalendarDays, PieChart, MoreHorizontal } from 'lucide-react'
+import { LayoutDashboard, FolderOpen, Plus, FlaskConical, Menu, Package, Home, ClipboardList, ListChecks, Wallet, CalendarDays, PieChart, MoreHorizontal, List } from 'lucide-react'
 
 type Rol = 'administrador' | 'gerente' | 'vendedor' | 'repartidor' | 'web'
 type Item = { href: string; label: string; icon: React.ElementType; principal?: boolean; exacto?: boolean; match?: string }
@@ -44,6 +44,7 @@ const PAGOS: Item[] = [
   { href: '/dashboard/pagos',            label: 'Inicio',        icon: Home, exacto: true },
   { href: '/dashboard/pagos/calendario', label: 'Calendario', icon: CalendarDays },
   { href: '/dashboard/pagos/registrar',  label: 'Registrar',  icon: Plus, principal: true },
+  { href: '/dashboard/pagos/movimientos', label: 'Movimientos', icon: List },
   { href: '/dashboard/pagos/resumen',    label: 'Resumen',    icon: PieChart },
 ]
 

@@ -2,6 +2,15 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.25.0 (28 dic 2026)
+- Pagos → Movimientos: historial de todo (personal, óptica, ingresos y pagos fijos marcados) con buscador por concepto, total y promedio, filtros, vista por concepto y edición o borrado de cada movimiento.
+- Pagos → Más: editar pagos fijos (nombre, monto de aquí en adelante y día de pago).
+- Seguimiento: el estado de las llamadas no se actualizaba cuando había más de 1,000 registros (se leían solo los primeros). Ya se leen todos.
+- Entregar en Laboratorio agenda sola la revisión de adaptación (30 días, editable) en la Agenda y Seguimiento.
+- Revisión anual: quien no quiso o no vino a su seguimiento de 1 mes igual aparece al año. Solo sale si dice "ya no" en la llamada de la revisión anual o si su número está mal.
+- Agenda: si no se puede agendar la siguiente revisión del mini test, ahora avisa.
+- Examen: la graduación ya no deja de guardarse en silencio por campos vacíos; si falla, avisa y no se pierde el examen. Ya no se duplica el paciente al regresar al paso 1.
+
 ## v2.24.1 (28 dic 2026)
 - Sergio puede corregir sus órdenes (lápiz en cada tarjeta): cambiar de laboratorio con motivo, nueva fecha promesa, costo si aún no está pagado, y deshacer el último paso.
 - Cada corrección queda en el historial; los cambios de laboratorio solo los ve el administrador.

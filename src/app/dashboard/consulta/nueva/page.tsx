@@ -346,6 +346,7 @@ function ExamenNuevo() {
         origen: tipo === 'externa' ? 'externa' : 'propia',
       }
       if (tipo === 'externa') Object.assign(receta, { externa_quien: externa.quien, externa_nombre: externa.nombre.toUpperCase(), externa_fecha: externa.fecha || null })
+      for (const k of Object.keys(receta)) if (receta[k] === '') receta[k] = null   // la base no acepta texto vacío en columnas numéricas
       const { data: ya } = await sb.from('recetas').select('id').eq('consulta_id', consultaId).limit(1)
       const r = ya?.[0]
         ? await sb.from('recetas').update(receta).eq('id', ya[0].id).select('id')

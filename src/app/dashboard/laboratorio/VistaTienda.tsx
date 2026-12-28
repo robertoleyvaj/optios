@@ -16,6 +16,7 @@ import { hoyLocal, fechaLocal } from '@/lib/fecha'
 import { mensajeWhatsApp, enlaceWhatsApp } from '@/lib/mensajes'
 import { leerTelefono, telefonoTexto, nombreLada, numeroInternacional } from '@/lib/telefono'
 import { getSucursalActual, getUsuarioLocal } from '@/lib/session'
+import { createClient } from '@/lib/supabase/client'
 import {
   FORMAS_PAGO_ABONO, leerVentaParaAbono, montoEnPesos, registrarAbonoVenta,
   type FormaPagoAbono, type VentaParaAbono,
@@ -734,6 +735,27 @@ function ModalEntrega({ o, rol, ventaId, folioVenta, onCerrar, onAbono, onEntreg
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   const sinVenta = !ventaId && !folioVenta
+  // Revisión de adaptación (seguimiento 1) en la Agenda, a los 30 días (si cae domingo, el lunes)
+  const sugerida = (() => { let f = sumarDias(hoyLocal(), 30); if (aFecha(f).getUTCDay() === 0) f = sumarDias(f, 1); return f })()
+  const [agendar, setAgendar] = useState(true)
+  const [fechaSeg, setFechaSeg] = useState(sugerida)
+  const [horaSeg, setHoraSeg] = useState('11:00')
+  const [errSeg, setErrSeg] = useState('')
+  const entregar = async () => {
+    if (guardando) return
+    setErrSeg('')
+    if (agendar) {
+      setGuardando(true)
+      const { error } = await createClient().from('citas').insert({
+        paciente_id: o.pacienteId || null, paciente_nombre: o.paciente, paciente_telefono: o.telefono || null,
+        tipo: 'Revisión', seguimiento: 1, fecha: fechaSeg, hora: horaSeg, duracion: 30,
+        sucursal: o.sucursal, notas: `Revisión de adaptación · ${o.folio}`, estado: 'agendada',
+      })
+      setGuardando(false)
+      if (error) { setErrSeg(`No se pudo agendar la revisión: ${error.message}`); return }
+    }
+    onEntregar()
+  }
 
   const cargar = useCallback(async () => {
     setCargando(true)
@@ -780,14 +802,17 @@ function ModalEntrega({ o, rol, ventaId, folioVenta, onCerrar, onAbono, onEntreg
         <button onClick={onCerrar} className={bSec}>Cancelar</button>
         {!cargando && venta && saldo > 0
           ? <button onClick={abonar} disabled={guardando || !(entrada > 0) || (forma === 'usd' && !tc)} className={bPri}>{guardando ? 'Registrando…' : 'Registrar abono'}</button>
-          : <button onClick={onEntregar} disabled={!puedeEntregar} className={bPri}><Package className="w-4 h-4" />Confirmar entrega</button>}
+          : <button onClick={entregar} disabled={!puedeEntregar || guardando} className={bPri}><Package className="w-4 h-4" />{guardando ? 'Guardando…' : 'Confirmar entrega'}</button>}
       </>}>
       <div><p className="text-sm font-semibold text-zinc-900">{o.paciente}</p>
         <p className="text-xs text-zinc-500">{o.folio} · {o.tipoMica} · {o.sucursal}{venta ? ` · Venta ${venta.folio}` : ''}</p></div>
 
       {cargando ? <p className="text-sm text-zinc-400 py-3">Revisando saldo de la venta…</p>
       : falta ? <p className="text-[12.5px] rounded-xl px-3.5 py-2.5 bg-amber-50 border border-amber-200 text-amber-800">Falta registrar el costo del laboratorio antes de entregar.</p>
-      : sinVenta ? <p className="text-[12.5px] rounded-xl px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 text-zinc-600">Esta orden no está ligada a una venta.</p>
+      : sinVenta ? <>
+          <p className="text-[12.5px] rounded-xl px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 text-zinc-600">Esta orden no está ligada a una venta.</p>
+          <SeguimientoEntrega agendar={agendar} setAgendar={setAgendar} fecha={fechaSeg} setFecha={setFechaSeg} hora={horaSeg} setHora={setHoraSeg} err={errSeg} />
+        </>
       : !venta ? <p className="text-[12.5px] rounded-xl px-3.5 py-2.5 bg-red-50 border border-red-200 text-red-700">No se encontró la venta {folioVenta}. Revísela en Ventas antes de entregar.</p>
       : saldo > 0 ? (
         <>
@@ -818,10 +843,31 @@ function ModalEntrega({ o, rol, ventaId, folioVenta, onCerrar, onAbono, onEntreg
       ) : (
         <>
           <p className="text-[12.5px] rounded-xl px-3.5 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2"><Check className="w-4 h-4" />Venta liquidada. Puede entregar.</p>
-          <p className="text-[12px] text-zinc-500">Se recomienda agendar la revisión de adaptación en 30 días.</p>
+          <SeguimientoEntrega agendar={agendar} setAgendar={setAgendar} fecha={fechaSeg} setFecha={setFechaSeg} hora={horaSeg} setHora={setHoraSeg} err={errSeg} />
         </>
       )}
     </Hoja>
+  )
+}
+
+function SeguimientoEntrega({ agendar, setAgendar, fecha, setFecha, hora, setHora, err }: {
+  agendar: boolean; setAgendar: (v: boolean) => void; fecha: string; setFecha: (v: string) => void; hora: string; setHora: (v: string) => void; err: string
+}) {
+  return (
+    <div className="rounded-xl border border-zinc-200 px-3.5 py-3">
+      <label className="flex items-center gap-2.5 text-[13px] font-semibold text-zinc-800">
+        <input type="checkbox" checked={agendar} onChange={e => setAgendar(e.target.checked)} className="w-4 h-4 accent-teal-600" />
+        Agendar revisión de adaptación
+      </label>
+      {agendar && (
+        <div className="grid grid-cols-[1fr_110px] gap-2 mt-2.5">
+          <input type="date" value={fecha} min={hoyLocal()} onChange={e => setFecha(e.target.value)} className="border border-zinc-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-teal-600" />
+          <input type="time" value={hora} step={900} onChange={e => setHora(e.target.value)} className="border border-zinc-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-teal-600" />
+        </div>
+      )}
+      <p className="text-[11.5px] text-zinc-500 mt-1.5">{agendar ? 'Queda en la Agenda y en Seguimiento para confirmarla.' : 'No se agendará la revisión.'}</p>
+      {err && <p className="text-[12px] text-red-600 mt-1">{err}</p>}
+    </div>
   )
 }
 

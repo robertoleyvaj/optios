@@ -1,8 +1,8 @@
 'use client'
 // Pagos · Más: pagos fijos, deudas, conceptos discretos y tipo de cambio.
 import { useState } from 'react'
-import { Loader2, Plus, X } from 'lucide-react'
-import { usePagos, post, hoyTJ, $, DIAS, Deudas, NuevoPago, NuevaDeuda, inp } from '@/components/pagos/comun'
+import { Loader2, Plus, X, Pencil } from 'lucide-react'
+import { usePagos, post, hoyTJ, $, DIAS, Deudas, NuevoPago, NuevaDeuda, inp, lbl, Hoja } from '@/components/pagos/comun'
 
 type PagoRow = { id: string; ambito: 'optica' | 'personal'; nombre: string; sucursal: string | null; monto: number; moneda: string; frecuencia: string; dia_mes: number | null; dia_semana: number | null; cada_n: number; categoria: string | null; fecha_fin: string | null; tipo_monto: string }
 
@@ -23,6 +23,7 @@ export default function PagosMas() {
   const [disc, setDisc] = useState('')
   const [tc, setTc] = useState('')
   const [bEf, setBEf] = useState('')
+  const [editar, setEditar] = useState<PagoRow | null>(null)
 
   if (error) return <p className="px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[13px] text-amber-800">{error}</p>
   if (cargando && !d) return <div className="py-16 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-zinc-400" /></div>
@@ -36,6 +37,7 @@ export default function PagosMas() {
       <span className="flex-1 min-w-0"><span className="block truncate">{p.nombre}</span>
         <span className="block text-[11.5px] text-zinc-400">{cuando(p)}{p.sucursal && p.sucursal !== 'General' ? ` · ${p.sucursal}` : ''}{p.tipo_monto !== 'fijo' ? ` · ${p.tipo_monto}` : ''}</span></span>
       <span className="tabular-nums">{p.moneda === 'USD' ? `US$${Number(p.monto)}` : $(Number(p.monto))}</span>
+      <button onClick={() => setEditar(p)} aria-label="Editar" className="text-zinc-400 hover:text-zinc-700"><Pencil className="w-4 h-4" /></button>
       <button onClick={async () => { if (confirm(`¿Quitar "${p.nombre}" del calendario? Lo ya pagado se queda.`)) { await post({ accion: 'desactivar_pago', id: p.id }); recargar() } }}
         aria-label="Quitar" className="text-zinc-300 hover:text-red-600"><X className="w-4 h-4" /></button>
     </div>
@@ -98,6 +100,53 @@ export default function PagosMas() {
 
       {nuevo && <NuevoPago ambito={ver} onCerrar={() => setNuevo(false)} onCambio={() => { setNuevo(false); recargar() }} />}
       {nuevaDeuda && <NuevaDeuda ambito={ver} onCerrar={() => setNuevaDeuda(false)} onCambio={() => { setNuevaDeuda(false); recargar() }} />}
+      {editar && <EditarFijo p={editar} onCerrar={() => setEditar(null)} onCambio={() => { setEditar(null); recargar() }} />}
     </div>
+  )
+}
+
+// Editar un pago fijo: nombre, monto (de aquí en adelante; lo ya pagado no cambia) y día de pago
+function EditarFijo({ p, onCerrar, onCambio }: { p: PagoRow; onCerrar: () => void; onCambio: () => void }) {
+  const hoy = hoyTJ()
+  const [nombre, setNombre] = useState(p.nombre)
+  const [monto, setMonto] = useState(String(Number(p.monto)))
+  const conDia = ['mensual', 'bimestral', 'anual'].includes(p.frecuencia) && p.dia_mes !== null
+  const [dia, setDia] = useState(String(p.dia_mes ?? ''))
+  const [guardando, setGuardando] = useState(false)
+  const [err, setErr] = useState('')
+  const guardar = async () => {
+    setGuardando(true); setErr('')
+    try {
+      if (nombre.trim() && nombre.trim() !== p.nombre) await post({ accion: 'editar_pago', id: p.id, nombre: nombre.trim() })
+      if (p.tipo_monto === 'fijo' && Number(monto) > 0 && Number(monto) !== Number(p.monto))
+        await post({ accion: 'monto', pago_key: p.id, fecha_vencimiento: hoy, monto: Number(monto), adelante: true })
+      const nd = Math.min(31, Math.max(1, Number(dia) || 0))
+      if (conDia && nd && nd !== p.dia_mes) {
+        // siguiente fecha con ese día (este mes si aún no pasa, si no el siguiente)
+        const [y, m] = hoy.split('-').map(Number)
+        const ult = (yy: number, mm: number) => new Date(Date.UTC(yy, mm, 0)).getUTCDate()
+        let f = `${y}-${String(m).padStart(2, '0')}-${String(Math.min(nd, ult(y, m))).padStart(2, '0')}`
+        if (f < hoy) { const ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1; f = `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(nd, ult(ny, nm))).padStart(2, '0')}` }
+        await post({ accion: 'cambiar_dia', id: p.id, fecha: f })
+      }
+      onCambio()
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Error'); setGuardando(false) }
+  }
+  return (
+    <Hoja titulo="Editar pago fijo" onCerrar={onCerrar}>
+      <label className={lbl}>Nombre</label>
+      <input value={nombre} onChange={e => setNombre(e.target.value)} className={inp} />
+      {p.tipo_monto === 'fijo' && (<>
+        <label className={`${lbl} mt-3`}>Monto {p.moneda === 'USD' ? '(dólares)' : ''}</label>
+        <input value={monto} onChange={e => setMonto(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" className={`${inp} font-semibold`} />
+        <p className="text-[11.5px] text-zinc-400 mt-1">Aplica de hoy en adelante; lo ya pagado se queda como estaba.</p>
+      </>)}
+      {conDia && (<>
+        <label className={`${lbl} mt-3`}>Día de pago</label>
+        <input value={dia} onChange={e => setDia(e.target.value.replace(/\D/g, '').slice(0, 2))} inputMode="numeric" className={inp} />
+      </>)}
+      {err && <p className="text-[13px] text-red-600 mt-3">{err}</p>}
+      <button disabled={guardando} onClick={guardar} className="w-full mt-4 py-3 rounded-xl bg-[#0B0E14] text-white font-semibold text-[14px] disabled:opacity-50">{guardando ? 'Guardando…' : 'Guardar cambios'}</button>
+    </Hoja>
   )
 }

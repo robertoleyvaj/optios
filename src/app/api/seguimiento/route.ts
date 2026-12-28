@@ -85,13 +85,22 @@ export async function GET(req: NextRequest) {
     }
 
     // 3) Contactos ya hechos (últimos 400 días: alcanza para "ya no" y "número malo")
-    const { data: ct } = await sb.from('seg_contactos').select('clave, tipo, paciente_id, resultado, volver_el, canal, usuario_nombre, created_at, nota')
-      .gte('created_at', sumar(hoy, -400) + 'T00:00:00Z').order('created_at')
-    const contactos = (ct ?? []) as Contacto[]
+    // Supabase entrega máximo 1,000 filas por consulta: se leen todas por páginas (antes se cortaban
+    // y las llamadas más recientes no aparecían, así que el estado "no se actualizaba").
+    const contactos: Contacto[] = []
+    for (let i = 0; i < 100000; i += 1000) {
+      const { data: ct, error: eCt } = await sb.from('seg_contactos').select('clave, tipo, paciente_id, resultado, volver_el, canal, usuario_nombre, created_at, nota')
+        .gte('created_at', sumar(hoy, -400) + 'T00:00:00Z').order('created_at').range(i, i + 999)
+      if (eCt) break
+      contactos.push(...((ct ?? []) as Contacto[]))
+      if (!ct || ct.length < 1000) break
+    }
     const porClave = new Map<string, Contacto[]>()
     for (const c of contactos) { const l = porClave.get(c.clave) ?? []; l.push(c); porClave.set(c.clave, l) }
     // Pacientes fuera de la revisión anual: "ya no", número malo, o "recuérdamelo" vigente
-    const excluidos = new Set(contactos.filter(c => c.paciente_id && (c.resultado === 'yano' || c.resultado === 'malo' || (c.resultado === 'pospone' && c.volver_el && c.volver_el > hoy))).map(c => c.paciente_id!))
+    // "Ya no" solo saca de la revisión anual si se dijo EN una llamada de revisión anual: si no quiso
+    // su seguimiento de 1 mes, igual se le busca al año para que no se pierda.
+    const excluidos = new Set(contactos.filter(c => c.paciente_id && ((c.resultado === 'yano' && c.tipo === 'anual') || c.resultado === 'malo' || (c.resultado === 'pospone' && c.volver_el && c.volver_el > hoy))).map(c => c.paciente_id!))
     const conCitaFutura = new Set(futuras.filter(f => f.paciente_id && f.fecha >= hoy && f.estado !== 'no_asistio').map(f => f.paciente_id!))
 
     // Estado de un pendiente según su historial

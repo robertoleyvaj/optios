@@ -896,7 +896,8 @@ export default function AgendaPage() {
             if (sig) {
               const p = { paciente_id: c.pacienteId, paciente_nombre: c.paciente, paciente_telefono: c.telefono, tipo: 'Revisión', seguimiento: sig.seguimiento,
                 fecha: sig.fecha, hora: c.hora, duracion: c.duracion, sucursal: c.sucursal, notas: '', estado: 'agendada' }
-              const { data } = await createClient().from('citas').insert(p).select().single()
+              const { data, error } = await createClient().from('citas').insert({ ...p, duracion: p.duracion || 30, hora: p.hora || '11:00' }).select().single()
+              if (error) alert(`No se pudo agendar la siguiente revisión: ${error.message}\nAgéndela a mano en la Agenda.`)
               if (data) setCitas(prev => [...prev, { id: (data as { id: string }).id, pacienteId: c.pacienteId, paciente: c.paciente, telefono: c.telefono, tipo: 'Revisión', seguimiento: sig.seguimiento,
                 fecha: sig.fecha, hora: c.hora, duracion: c.duracion, sucursal: c.sucursal, notas: '', estado: 'agendada', origen: '' }])
             }

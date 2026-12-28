@@ -431,6 +431,42 @@ export async function POST(req: NextRequest) {
       }
       case 'borrar_personal':
         return ok(await sb.from('cal_personal').delete().eq('id', String(b.id)).select('id'))
+      // Corregir un movimiento personal (gasto o ingreso extra)
+      case 'editar_personal': {
+        const row: Record<string, unknown> = {}
+        if (b.concepto !== undefined) { const c = String(b.concepto).trim().toUpperCase().slice(0, 80); if (!c) throw new Error('Falta el concepto'); row.concepto = c }
+        if (b.monto !== undefined) { const m = num(b.monto); if (!(m > 0)) throw new Error('El monto debe ser mayor a 0'); row.monto = m }
+        if (b.fecha !== undefined) { if (!fechaOk(b.fecha)) throw new Error('Fecha no válida'); row.fecha = b.fecha }
+        if (b.tipo !== undefined) row.tipo = b.tipo === 'ingreso' ? 'ingreso' : 'gasto'
+        if (b.moneda !== undefined) row.moneda = b.moneda === 'USD' ? 'USD' : 'MXN'
+        if (b.metodo_pago !== undefined) row.metodo_pago = METODOS.has(String(b.metodo_pago)) ? String(b.metodo_pago) : null
+        if (b.notas !== undefined) row.notas = b.notas ? String(b.notas).slice(0, 300) : null
+        return ok(await sb.from('cal_personal').update(row).eq('id', String(b.id)).select('id'))
+      }
+      // Corregir un egreso del negocio registrado en Finanzas / Pagos (nunca los de caja)
+      case 'editar_gasto': {
+        const row: Record<string, unknown> = {}
+        if (b.concepto !== undefined) { const c = String(b.concepto).trim().toUpperCase().slice(0, 120); if (!c) throw new Error('Falta el concepto'); row.concepto = c }
+        if (b.monto !== undefined) { const m = num(b.monto); if (!(m > 0)) throw new Error('El monto debe ser mayor a 0'); row.monto = m }
+        if (b.fecha !== undefined) { if (!fechaOk(b.fecha)) throw new Error('Fecha no válida'); row.fecha = b.fecha }
+        if (b.categoria !== undefined) row.categoria = CATS_FINANZAS.has(String(b.categoria)) ? String(b.categoria) : 'otros'
+        if (b.sucursal !== undefined) row.sucursal = ['Baja Visión', '5 de Mayo', 'Plaza Laureles', 'General'].includes(String(b.sucursal)) ? String(b.sucursal) : 'General'
+        if (b.metodo_pago !== undefined && METODOS.has(String(b.metodo_pago))) row.metodo_pago = String(b.metodo_pago)
+        const r = await sb.from('gastos').update(row).eq('id', String(b.id)).eq('es_caja', false).select('id')
+        // si viene de un pago del calendario, el monto y la fecha pagados se quedan iguales
+        if (!r.error && (row.monto !== undefined || row.fecha !== undefined)) {
+          await sb.from('cal_ocurrencias').update({
+            ...(row.monto !== undefined ? { monto_pagado: row.monto } : {}), ...(row.fecha !== undefined ? { fecha_pago: row.fecha } : {}),
+          }).eq('gasto_id', String(b.id))
+        }
+        return ok(r)
+      }
+      // Borrar un egreso del negocio; si era el pago de algo del calendario, ese vencimiento vuelve a pendiente
+      case 'borrar_gasto': {
+        await sb.from('cal_ocurrencias').update({ estado: null, monto_pagado: null, fecha_pago: null, metodo_pago: null, gasto_id: null })
+          .eq('gasto_id', String(b.id))
+        return ok(await sb.from('gastos').delete().eq('id', String(b.id)).eq('es_caja', false).select('id'))
+      }
 
       case 'discretos': {
         const lista = Array.isArray(b.lista) ? (b.lista as unknown[]).map(x => String(x).toUpperCase()).slice(0, 50) : []

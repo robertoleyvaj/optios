@@ -317,6 +317,11 @@ function RxField({ label, value, onChange, placeholder = '' }: { label: string; 
 // ─────────────────────────────────────────────
 // Page
 // ─────────────────────────────────────────────
+// Campos vacíos de la graduación ('') → null: la base no acepta texto vacío en columnas numéricas
+// (antes el guardado fallaba en silencio y el examen no quedaba en el expediente).
+const limpiarRx = <T extends Record<string, unknown>>(o: T): T =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v === '' ? null : v])) as T
+
 export default function NuevaConsultaPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -693,7 +698,18 @@ export default function NuevaConsultaPage() {
       const supabase = createClient()
 
       // Paso 1: crear paciente (nunca al editar una consulta existente)
-      if (paso === 1 && !modoEditar) {
+      if (paso === 1 && !modoEditar && pacienteId) {
+        // Ya se creó (regresó al paso 1): se actualizan sus datos, no se duplica el expediente
+        const { error } = await supabase.from('pacientes').update({
+          nombre: up(pNombre.trim()), apellido: up(pApellido.trim()),
+          telefono: pTelefono ? `${pLada}${pTelefono}` : '',
+          whatsapp: pWhatsapp ? pWhatsapp : (pTelefono ? `${pLada}${pTelefono}` : ''),
+          email: pEmail, direccion: up(pDireccion), ocupacion: up(pOcupacion), empresa: up(pEmpresa),
+          sexo: pSexo, fecha_nacimiento: pFechaNac || null,
+        }).eq('id', pacienteId)
+        if (error) { alert('Error al guardar paciente: ' + error.message); return }
+        setPacienteNombre(`${pNombre} ${pApellido}`)
+      } else if (paso === 1 && !modoEditar) {
         const { data, error } = await supabase.from('pacientes').insert({
           nombre: up(pNombre.trim()),
           apellido: up(pApellido.trim()),
@@ -781,10 +797,12 @@ export default function NuevaConsultaPage() {
           diagnostico: diagnosticos.filter(d => d.confirmado).map(d => d.nombre).join(', '),
         }
         if (recetaId) {
-          await supabase.from('recetas').update(recetaBase).eq('id', recetaId)  // conserva su fecha original
+          const { error: eR } = await supabase.from('recetas').update(limpiarRx(recetaBase)).eq('id', recetaId)  // conserva su fecha original
+          if (eR) { alert('No se pudo guardar la graduación: ' + eR.message); return }
         } else {
-          const { data: nuevaR } = await supabase.from('recetas')
-            .insert({ ...recetaBase, fecha: hoyLocal() }).select('id').single()
+          const { data: nuevaR, error: eR } = await supabase.from('recetas')
+            .insert({ ...limpiarRx(recetaBase), fecha: hoyLocal() }).select('id').single()
+          if (eR) { alert('No se pudo guardar la graduación: ' + eR.message); return }
           if (nuevaR?.id) setRecetaId(nuevaR.id)
         }
         // Solo actualizar paso_actual — rec_comerciales y estado se guardan en finalizar()
@@ -837,6 +855,7 @@ export default function NuevaConsultaPage() {
       const pId = pacienteId || pacienteIdParam
 
       // Guardar receta (al EDITAR actualiza la misma, no duplica)
+      if (!pId) { alert('No se encontró el expediente del paciente. Regrese al paso 1 y vuelva a guardar sus datos; el examen no se ha perdido.'); return }
       if (pId) {
         const recetaBase = {
           consulta_id: consultaId,
@@ -850,9 +869,11 @@ export default function NuevaConsultaPage() {
           diagnostico: diagnosticos.filter(d => d.confirmado).map(d => d.nombre).join(', '),
         }
         if (recetaId) {
-          await supabase.from('recetas').update(recetaBase).eq('id', recetaId)
+          const { error: eR } = await supabase.from('recetas').update(limpiarRx(recetaBase)).eq('id', recetaId)
+          if (eR) { alert('No se pudo guardar la graduación: ' + eR.message + '\nEl examen sigue abierto; intente de nuevo.'); return }
         } else {
-          await supabase.from('recetas').insert({ ...recetaBase, fecha: hoyLocal() })
+          const { error: eR } = await supabase.from('recetas').insert({ ...limpiarRx(recetaBase), fecha: hoyLocal() })
+          if (eR) { alert('No se pudo guardar la graduación: ' + eR.message + '\nEl examen sigue abierto; intente de nuevo.'); return }
         }
       }
 

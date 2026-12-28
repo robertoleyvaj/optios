@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 
 const TABS: [string, string][] = [
   ['/dashboard/pagos', 'Inicio'], ['/dashboard/pagos/calendario', 'Calendario'], ['/dashboard/pagos/registrar', 'Registrar'],
-  ['/dashboard/pagos/resumen', 'Resumen'], ['/dashboard/pagos/mas', 'Más'],
+  ['/dashboard/pagos/movimientos', 'Movimientos'], ['/dashboard/pagos/resumen', 'Resumen'], ['/dashboard/pagos/mas', 'Más'],
 ]
 
 export default function PagosLayout({ children }: { children: React.ReactNode }) {
