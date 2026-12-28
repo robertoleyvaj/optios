@@ -363,11 +363,13 @@ function FichaVentaModal({ venta, onClose }: { venta: HistorialVenta; onClose: (
 
       if (listaOrdenes.length > 0) {
         const ids = listaOrdenes.map(o => o.id)
-        const { data: hist } = await sb
+        let qh = sb
           .from('ordenes_lab_historial')
           .select('*')
           .in('orden_id', ids)
           .order('created_at', { ascending: true })
+        if (!admin) qh = qh.neq('evento', 'laboratorio')   // cambios de laboratorio: confidenciales
+        const { data: hist } = await qh
 
         const mapa: Record<string, HistorialLabItem[]> = {}
         for (const h of (hist ?? []) as (HistorialLabItem & { orden_id: string })[]) {

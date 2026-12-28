@@ -58,6 +58,8 @@ export async function GET(req: NextRequest) {
     const eventos: EventoLab[] = []
     for (const h of hR.data ?? []) {
       if (h.orden_id !== o.id) continue
+      // Cambios de laboratorio (nombre del lab): confidenciales, solo el administrador
+      if (h.evento === 'laboratorio' && u.rol !== 'administrador') continue
       eventos.push({
         fecha: h.created_at, tipo: (h.evento as EventoLab['tipo']) ?? 'nota', canal: h.canal, resultado: h.resultado,
         notas: h.notas, quien: h.registrado_por, estadoAntes: h.estado_antes, estadoDespues: h.estado_despues,

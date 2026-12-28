@@ -8,7 +8,7 @@ import {
   Plus, Search, X, Save, Filter,
   Clock, CheckCircle2, AlertTriangle, Truck,
   Package, Eye, Phone, Calendar, FileText,
-  Printer, Link2, User, MessageCircle,
+  Printer, Link2, User, MessageCircle, Pencil, Undo2,
 } from 'lucide-react'
 import { SUCURSAL_CONFIG } from '@/lib/sucursales'
 import { getSucursalActual, getSucursalFiltro, normalizarSucursal } from '@/lib/session'
@@ -28,7 +28,7 @@ type Tratamiento = 'ninguno' | 'tinte' | 'fotocromatico' | 'polarizado'
 type HistorialItem = {
   id: string
   created_at: string
-  evento: 'estado' | 'contacto' | 'verificacion' | 'nota'
+  evento: 'estado' | 'contacto' | 'verificacion' | 'nota' | 'laboratorio'
   estado_antes?: string
   estado_despues?: string
   canal?: string
@@ -233,7 +233,8 @@ function FormRow({ label, children }: { label: string; children: React.ReactNode
 
 function VistaRepartidor({ ordenes, onUpdate }: {
   ordenes: OrdenLab[]
-  onUpdate: (id: number, changes: Partial<OrdenLab>) => void
+  // nota: se guarda en el historial · evento 'laboratorio' = dato confidencial (solo admin lo ve)
+  onUpdate: (id: number, changes: Partial<OrdenLab>, nota?: { texto: string; evento: 'estado' | 'nota' | 'laboratorio' }) => void
 }) {
   // Trabajos de Sergio: tarjetas individuales, agrupadas por lugar.
   // Cada tarjeta tiene UN botón con el siguiente paso y una hoja de confirmación.
@@ -246,8 +247,8 @@ function VistaRepartidor({ ordenes, onUpdate }: {
     const f = new URLSearchParams(window.location.search).get('f') as Filtro | null
     if (f && ['recoger', 'lab', 'entregar', 'regresar'].includes(f)) setFiltro(f)
   }, [])
-  const [hoja, setHoja] = useState<{ o: OrdenLab; tipo: Paso | 'pagar' } | null>(null)
-  const [d, setD] = useState({ laboratorio: '', fechaPromesa: '', monto: '', metodo: '' as '' | 'efectivo' | 'transferencia' })
+  const [hoja, setHoja] = useState<{ o: OrdenLab; tipo: Paso | 'pagar' | 'editar' } | null>(null)
+  const [d, setD] = useState({ laboratorio: '', fechaPromesa: '', monto: '', metodo: '' as '' | 'efectivo' | 'transferencia', motivo: '' })
   const [avisoHoja, setAvisoHoja] = useState('')
   const hoy = hoyLocal()
 
@@ -288,11 +289,11 @@ function VistaRepartidor({ ordenes, onUpdate }: {
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b)
   })
 
-  const abrir = (o: OrdenLab, tipo: Paso | 'pagar') => {
+  const abrir = (o: OrdenLab, tipo: Paso | 'pagar' | 'editar') => {
     setAvisoHoja('')
     setD({
       laboratorio: o.laboratorio || '', fechaPromesa: o.fechaPromesa || '',
-      monto: o.costoLab > 0 ? String(o.costoLab) : '', metodo: (o.metodoPagoLab || '') as '' | 'efectivo' | 'transferencia',
+      monto: o.costoLab > 0 ? String(o.costoLab) : '', metodo: (o.metodoPagoLab || '') as '' | 'efectivo' | 'transferencia', motivo: '',
     })
     setHoja({ o, tipo })
   }
@@ -304,9 +305,48 @@ function VistaRepartidor({ ordenes, onUpdate }: {
     return { costoLab: m, metodoPagoLab: d.metodo, pagadoLab: true, fechaPagoLab: hoy }
   }
 
+  // ── Corregir: cambio de laboratorio, fecha promesa, costo y deshacer el último paso ──
+  const MOTIVOS = ['No lo pudo hacer', 'No tenía la mica', 'Tardaba demasiado', 'Me equivoqué']
+  const conLab = (o: OrdenLab) => o.estado === 'en_laboratorio' || o.estado === 'en_camino'
+  const deshacerTxt = (o: OrdenLab) =>
+    o.estado === 'recibido' && o.recogidoAt ? 'Todavía no lo recojo de la óptica'
+    : o.estado === 'en_laboratorio' ? 'Todavía no lo dejo en el laboratorio'
+    : o.estado === 'en_camino' ? 'Todavía no lo recojo del laboratorio'
+    : ''
+  const deshacer = (o: OrdenLab) => {
+    if (o.estado === 'recibido' && o.recogidoAt) onUpdate(o.id, { recogidoAt: '' }, { evento: 'nota', texto: 'Sergio deshizo: lo había marcado como recogido de la óptica' })
+    else if (o.estado === 'en_laboratorio') onUpdate(o.id, { estado: 'recibido', fechaEnvioLab: '' }, { evento: 'estado', texto: 'Sergio deshizo: lo había marcado como dejado en el laboratorio' })
+    else if (o.estado === 'en_camino') onUpdate(o.id, { estado: 'en_laboratorio', fechaRecogidaLab: '' }, { evento: 'estado', texto: 'Sergio deshizo: lo había marcado como recogido del laboratorio' })
+    setHoja(null)
+  }
+  const guardarEdicion = (o: OrdenLab) => {
+    const cambios: Partial<OrdenLab> = {}
+    const notas: string[] = []
+    const cambiaLab = conLab(o) && !!d.laboratorio && d.laboratorio !== o.laboratorio
+    if (cambiaLab) {
+      if (!d.motivo) { setAvisoHoja('Escoge por qué se cambió de laboratorio'); return }
+      cambios.laboratorio = d.laboratorio
+      notas.push(`Cambio de laboratorio: ${o.laboratorio || 'sin laboratorio'} → ${d.laboratorio} · ${d.motivo}`)
+      if (o.pagadoLab && o.costoLab > 0) notas.push(`Ya se había pagado $${o.costoLab} a ${o.laboratorio || 'el laboratorio anterior'}: revisar reembolso`)
+      if (o.estado === 'en_camino') { cambios.estado = 'en_laboratorio'; cambios.fechaEnvioLab = hoy; cambios.fechaRecogidaLab = '' }
+    }
+    if (conLab(o) && d.fechaPromesa !== (o.fechaPromesa || '')) {
+      cambios.fechaPromesa = d.fechaPromesa
+      notas.push(`Nueva fecha promesa: ${d.fechaPromesa || 'sin fecha'}`)
+    }
+    if (!o.pagadoLab) {
+      const m = Number(d.monto) || 0
+      if (m !== (o.costoLab || 0)) { cambios.costoLab = m; notas.push(`Costo corregido: $${o.costoLab || 0} → $${m}`) }
+    }
+    if (!notas.length) { setHoja(null); return }
+    onUpdate(o.id, cambios, { evento: 'laboratorio', texto: notas.join(' · ') })
+    setHoja(null)
+  }
+
   const confirmar = () => {
     if (!hoja) return
     const { o, tipo } = hoja
+    if (tipo === 'editar') { guardarEdicion(o); return }
     if (tipo === 'recoger') onUpdate(o.id, { recogidoAt: new Date().toISOString() })
     if (tipo === 'dejar') {
       if (!d.laboratorio) { setAvisoHoja('Escoge con qué laboratorio lo dejaste'); return }
@@ -341,7 +381,8 @@ function VistaRepartidor({ ordenes, onUpdate }: {
   const muestraPago = (p: Paso) => p === 'dejar' || p === 'recogerLab' || p === 'entregar'
   const fmt$ = (n: number) => `$${Math.round(n).toLocaleString('es-MX')}`
 
-  const titulo: Record<Paso | 'pagar', (o: OrdenLab) => string> = {
+  const titulo: Record<Paso | 'pagar' | 'editar', (o: OrdenLab) => string> = {
+    editar: o => `Corregir datos de ${o.folio}`,
     recoger: o => `¿Recogiste el lente de ${o.paciente}?`,
     dejar: o => `¿Dejaste el lente de ${o.paciente} en el laboratorio?`,
     recogerLab: o => `¿Recogiste el lente de ${o.paciente} del laboratorio?`,
@@ -394,6 +435,12 @@ function VistaRepartidor({ ordenes, onUpdate }: {
                       </p>
                       <p className="text-xs text-zinc-400 mt-0.5 truncate">{o.folio} · {o.tipoMica || 'Lente'} · de {o.sucursal}</p>
                     </div>
+                    {(p === 'dejar' || p === 'recogerLab' || p === 'entregar') && (
+                      <button onClick={() => abrir(o, 'editar')} aria-label="Corregir datos"
+                        className="flex-none w-9 h-9 -mr-1 -mt-1 rounded-xl border border-zinc-200 text-zinc-500 flex items-center justify-center active:scale-95">
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap gap-1.5 mt-3">
@@ -468,6 +515,58 @@ function VistaRepartidor({ ordenes, onUpdate }: {
               </>
             )}
 
+            {hoja.tipo === 'editar' && (() => {
+              const o = hoja.o
+              const cambiaLab = conLab(o) && d.laboratorio !== o.laboratorio
+              return (
+                <>
+                  {conLab(o) && (
+                    <>
+                      <p className="text-sm text-zinc-500 mt-5 mb-2">¿En qué laboratorio está?</p>
+                      <div className="flex flex-wrap gap-2">
+                        {LABORATORIOS.map(l => (
+                          <button key={l} onClick={() => setD(x => ({ ...x, laboratorio: l }))}
+                            className={`h-10 px-3.5 rounded-full text-sm border ${d.laboratorio === l ? 'bg-[#0B0E14] text-white border-[#0B0E14]' : l === o.laboratorio ? 'bg-white text-zinc-400 border-zinc-200 line-through' : 'bg-white text-zinc-600 border-zinc-200'}`}>{l}</button>
+                        ))}
+                      </div>
+                      {cambiaLab && (
+                        <>
+                          <p className="text-sm text-zinc-500 mt-4 mb-2">¿Por qué el cambio?</p>
+                          <div className="flex flex-wrap gap-2">
+                            {MOTIVOS.map(m => (
+                              <button key={m} onClick={() => setD(x => ({ ...x, motivo: m }))}
+                                className={`h-10 px-3.5 rounded-full text-sm border ${d.motivo === m ? 'bg-zinc-100 text-zinc-900 border-zinc-400 font-medium' : 'bg-white text-zinc-600 border-zinc-200'}`}>{m}</button>
+                            ))}
+                          </div>
+                          {o.estado === 'en_camino' && <p className="text-xs text-zinc-400 mt-2">Regresa a &ldquo;En laboratorio&rdquo; con el nuevo laboratorio.</p>}
+                        </>
+                      )}
+                      <p className="text-sm text-zinc-500 mt-4 mb-2">Fecha promesa</p>
+                      <input type="date" value={d.fechaPromesa} onChange={e => setD(x => ({ ...x, fechaPromesa: e.target.value }))}
+                        className="w-full h-12 px-3.5 rounded-xl border border-zinc-200 bg-white" />
+                    </>
+                  )}
+                  {o.pagadoLab ? (
+                    <p className="text-sm text-zinc-500 mt-4 bg-zinc-50 rounded-xl px-3.5 py-3">
+                      Ya está pagado{o.costoLab > 0 ? ` (${fmt$(o.costoLab)})` : ''}.{cambiaLab ? ' Quedará anotado para revisar el reembolso.' : ''}
+                    </p>
+                  ) : conLab(o) && (
+                    <>
+                      <p className="text-sm text-zinc-500 mt-4 mb-2">Costo <span className="text-zinc-300">(si ya lo sabes)</span></p>
+                      <input value={d.monto} onChange={e => setD(x => ({ ...x, monto: e.target.value.replace(/[^\d.]/g, '') }))}
+                        inputMode="decimal" placeholder="$0" className="w-full h-12 px-3.5 rounded-xl border border-zinc-200 bg-white" />
+                    </>
+                  )}
+                  {deshacerTxt(o) && (
+                    <button onClick={() => deshacer(o)}
+                      className="w-full mt-5 h-11 rounded-xl border border-zinc-200 text-sm text-zinc-600 flex items-center justify-center gap-2 active:scale-[0.98]">
+                      <Undo2 className="w-4 h-4" />Deshacer: {deshacerTxt(o).toLowerCase()}
+                    </button>
+                  )}
+                </>
+              )
+            })()}
+
             {(hoja.tipo === 'pagar' || ((hoja.tipo === 'dejar' || hoja.tipo === 'recogerLab') && !hoja.o.pagadoLab)) && (
               <div className={`mt-5 ${hoja.tipo === 'pagar' ? '' : 'rounded-2xl border border-zinc-200 p-4'}`}>
                 {hoja.tipo !== 'pagar' && (
@@ -494,7 +593,7 @@ function VistaRepartidor({ ordenes, onUpdate }: {
             <div className="flex gap-2 mt-6">
               <button onClick={() => setHoja(null)} className="flex-1 h-12 rounded-xl border border-zinc-200 text-sm font-medium text-zinc-700">Cancelar</button>
               <button onClick={confirmar} className="flex-[1.4] h-12 rounded-xl bg-[#0B0E14] text-white text-sm font-semibold active:scale-[0.98] transition-transform">
-                {hoja.tipo === 'pagar' ? 'Guardar pago' : hoja.tipo === 'entregar' ? 'Sí, lo entregué' : hoja.tipo === 'dejar' ? 'Sí, lo dejé' : 'Sí, lo recogí'}
+                {hoja.tipo === 'editar' ? 'Guardar cambio' : hoja.tipo === 'pagar' ? 'Guardar pago' : hoja.tipo === 'entregar' ? 'Sí, lo entregué' : hoja.tipo === 'dejar' ? 'Sí, lo dejé' : 'Sí, lo recogí'}
               </button>
             </div>
           </div>
@@ -589,8 +688,8 @@ export default function LaboratorioPage() {
     if (changes.fechaPagoLab     !== undefined) dbChanges.fecha_pago_lab      = changes.fechaPagoLab
     if (changes.notas            !== undefined) dbChanges.notas               = changes.notas
     if (changes.fechaPromesa     !== undefined) dbChanges.fecha_promesa       = changes.fechaPromesa
-    if (changes.fechaEnvioLab    !== undefined) dbChanges.fecha_envio_lab     = changes.fechaEnvioLab
-    if (changes.fechaRecogidaLab   !== undefined) dbChanges.fecha_recogida_lab   = changes.fechaRecogidaLab
+    if (changes.fechaEnvioLab    !== undefined) dbChanges.fecha_envio_lab     = changes.fechaEnvioLab || null
+    if (changes.fechaRecogidaLab   !== undefined) dbChanges.fecha_recogida_lab   = changes.fechaRecogidaLab || null
     if (changes.fechaEntrega       !== undefined) dbChanges.fecha_entrega        = changes.fechaEntrega
     if (changes.verificado         !== undefined) dbChanges.verificado           = changes.verificado
     if (changes.verificadoPor      !== undefined) dbChanges.verificado_por       = changes.verificadoPor
@@ -931,9 +1030,15 @@ export default function LaboratorioPage() {
 
   // Vista repartidor — flujo completo de mensajería
   if (esRepartidor) {
-    return <VistaRepartidor ordenes={ordenes} onUpdate={(id, changes) => {
+    return <VistaRepartidor ordenes={ordenes} onUpdate={(id, changes, nota) => {
       const orden = ordenes.find(o => o.id === id)
-      if (orden?.supabaseId) updateEnSupabase(orden.supabaseId, changes)
+      if (orden?.supabaseId) {
+        updateEnSupabase(orden.supabaseId, changes)
+        if (nota) logHistorial(orden.supabaseId, {
+          tipo: nota.evento as HistorialItem['evento'], notas: nota.texto, sucursal: orden.sucursal,
+          ...(changes.estado ? { estadoAntes: orden.estado, estadoDespues: changes.estado } : {}),
+        })
+      }
       setOrdenes(prev => prev.map(o => o.id === id ? { ...o, ...changes } : o))
     }} />
   }

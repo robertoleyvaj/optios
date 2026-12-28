@@ -1,7 +1,7 @@
 // Tipos del contacto con el paciente en Laboratorio (API /api/lab/contactos y vista de tienda)
 export type EventoLab = {
   fecha: string
-  tipo: 'estado' | 'contacto' | 'nota' | 'verificacion' | 'whatsapp'
+  tipo: 'estado' | 'contacto' | 'nota' | 'verificacion' | 'whatsapp' | 'laboratorio'
   canal?: string | null
   resultado?: string | null
   notas?: string | null

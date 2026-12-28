@@ -2,6 +2,11 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.24.1 (28 dic 2026)
+- Sergio puede corregir sus órdenes (lápiz en cada tarjeta): cambiar de laboratorio con motivo, nueva fecha promesa, costo si aún no está pagado, y deshacer el último paso.
+- Cada corrección queda en el historial; los cambios de laboratorio solo los ve el administrador.
+- Al cambiar el día que se tocó la sucursal, las tareas del Inicio se actualizan al momento.
+
 ## v2.24.0 (23 dic 2026)
 - Tarea "Separe de exhibición": cuando se vende un armazón en Verly o GON, la sucursal donde está la pieza lo ve en su Inicio (número rojo en el menú) con marca, modelo, color, medidas y SKU, y marca "Listo". Sin datos de la venta.
 - Verly y GON ahora descuentan también los armazones del inventario viejo (existencia por modelo).

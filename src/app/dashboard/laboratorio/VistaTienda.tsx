@@ -595,6 +595,7 @@ function Panel({ o, hoy, rol, esGestion, esMovil, verLab, info, dias, grupo, res
                 const I = e.tipo === 'whatsapp' || e.canal === 'whatsapp' ? MessageCircle : e.tipo === 'contacto' ? (r === 'tel_incorrecto' ? PhoneOff : Phone) : e.tipo === 'nota' ? StickyNote : e.estadoDespues === 'problema' ? AlertTriangle : e.estadoDespues === 'en_camino' ? Truck : e.estadoDespues === 'en_laboratorio' ? FlaskConical : CheckCircle2
                 const titulo = e.tipo === 'estado' ? (TXT_ESTADO[e.estadoDespues ?? ''] ?? 'Cambio de estado')
                   : e.tipo === 'nota' ? 'Observación'
+                  : e.tipo === 'laboratorio' ? 'Corrección de laboratorio'
                   : `${e.tipo === 'whatsapp' || e.canal === 'whatsapp' ? 'WhatsApp' : 'Llamada'}${r ? ` · ${TXT_RES[r]}` : ''}`
                 return (
                   <div key={k} className="grid grid-cols-[24px_1fr] gap-2.5">
