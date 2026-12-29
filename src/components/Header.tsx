@@ -6,7 +6,7 @@ import { agruparCompras, estadoCompra, seccionCompra, codigoPedidoGon, type Pedi
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { hoyLocal } from '@/lib/fecha'
-import { getSucursalActual } from '@/lib/session'
+import { getSucursalActual, getSucursalFiltro, reiniciarSucursalAdmin, setSucursalEquipo, setSucursalSesion } from '@/lib/session'
 import { useSession } from '@/hooks/useSession'
 
 type Notif = { id: string; tipo: 'cita' | 'lab' | 'traspaso' | 'web'; texto: string; sub: string }
@@ -18,11 +18,14 @@ export default function Header({ onMenuClick }: { onMenuClick?: () => void }) {
   const [legacyUser, setLegacyUser] = useState<{ nombre: string; sucursal: string; rol?: string } | null>(null)
   const [sucursalActual, setSucursalActual] = useState('')
   useEffect(() => {
+    reiniciarSucursalAdmin()   // el admin regresa a "Todas" si lo que eligió fue otro día
+    let rolLocal = ''
     try {
       const raw = localStorage.getItem('optios_demo_user')
-      if (raw) setLegacyUser(JSON.parse(raw))
+      if (raw) { const u = JSON.parse(raw); setLegacyUser(u); rolLocal = u.rol ?? '' }
     } catch { /* noop */ }
-    setSucursalActual(getSucursalActual())
+    // Admin y gerente: lo que están VIENDO (puede ser "Todas"). Vendedoras: la sucursal del equipo.
+    setSucursalActual(rolLocal === 'administrador' || rolLocal === 'gerente' ? getSucursalFiltro() : getSucursalActual())
   }, [])
   const usuario = {
     nombre:   sessionUser?.nombre   || legacyUser?.nombre   || '',
@@ -162,16 +165,21 @@ export default function Header({ onMenuClick }: { onMenuClick?: () => void }) {
   // Guarda en el navegador y, si es empleada, registra su check-in del día en la nueva sucursal.
   const esAdminOGerente = usuario.rol === 'administrador' || usuario.rol === 'gerente'
   const cambiarSucursal = async (nueva: string) => {
+    // Admin y gerente: solo cambia lo que ven (no dónde se registran las ventas de los equipos de sucursal)
+    if (esAdminOGerente) {
+      setSucursalActual(nueva)
+      setSucursalSesion(nueva)
+      window.dispatchEvent(new Event('sucursal-cambio'))
+      window.location.reload()
+      return
+    }
+    // Vendedoras: cambia la sucursal de ESTE equipo (pide confirmar para evitar cambios por error)
+    if (!confirm(`¿Este equipo ahora trabaja en ${nueva}?\nLas ventas y cobros de aquí se registrarán en ${nueva}.`)) return
     setSucursalActual(nueva)
-    try {
-      const raw = localStorage.getItem('optios_demo_user')
-      const u = raw ? JSON.parse(raw) : {}
-      localStorage.setItem('optios_demo_user', JSON.stringify({ ...u, sucursal: nueva, checkInDate: todayISO }))
-    } catch { /* noop */ }
+    setSucursalEquipo(nueva)
+    setSucursalSesion(nueva)
     window.dispatchEvent(new Event('sucursal-cambio'))   // avisa a lo que depende de la sucursal (tareas del Inicio)
-    // Empleadas (no admin/gerente): dejar registrado el check-in del día en la sucursal nueva,
-    // para que no se revierta y quede reflejado en todo el sistema.
-    if (!esAdminOGerente && usuario.nombre) {
+    if (usuario.nombre) {
       try {
         await createClient().from('check_ins').upsert(
           { usuario_nombre: usuario.nombre, sucursal: nueva, fecha: todayISO },
@@ -253,9 +261,10 @@ export default function Header({ onMenuClick }: { onMenuClick?: () => void }) {
             <select
               value={sucursalActual}
               onChange={e => cambiarSucursal(e.target.value)}
-              title={esAdminOGerente ? 'Cambiar la sucursal que estás viendo' : 'Cambiar tu sucursal de hoy'}
+              title={esAdminOGerente ? 'Cambiar la sucursal que estás viendo' : 'Sucursal de este equipo'}
               className="text-[11px] font-medium text-zinc-600 bg-transparent border-none outline-none cursor-pointer hover:text-teal-600 transition-colors"
             >
+              {esAdminOGerente && <option value="Todas">Todas</option>}
               <option value="Baja Visión">Baja Visión</option>
               <option value="5 de Mayo">5 de Mayo</option>
               <option value="Plaza Laureles">Plaza Laureles</option>

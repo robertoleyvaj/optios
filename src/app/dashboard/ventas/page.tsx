@@ -15,6 +15,7 @@ import { getSucursalActual, getUsuarioLocal } from '@/lib/session'
 import { cuponTicketHtml } from '@/lib/cupones'
 import { ticketVentaHtml } from '@/lib/ticket-venta'
 import RecibidoCambio from '@/components/RecibidoCambio'
+import { useSucursalCobro } from '@/components/SucursalCobro'
 import { registrarCambioEnCaja } from '@/lib/cambio'
 import { PrintModal, rowToOrden, COLUMNAS_ORDEN_PUBLICAS } from '@/app/dashboard/laboratorio/ImprimirOrden'
 import type { OrdenLab } from '@/app/dashboard/laboratorio/tipos'
@@ -374,6 +375,7 @@ export default function VentasPage() {
   const [abonoMoneda, setAbonoMoneda] = useState<'MXN' | 'USD'>('MXN')
   const [abonoTC, setAbonoTC]         = useState<number | null>(null)
   const [abonoLoadingTC, setAbonoLoadingTC] = useState(false)
+  const [sucAbono, uiSucAbono] = useSucursalCobro()   // dónde se registra el abono (el admin la elige)
   const [abonoRecibido, setAbonoRecibido] = useState('')   // efectivo que entregó el paciente (para el cambio)
   // ── Modificar venta (solo admin) ──
   const [modificar, setModificar]     = useState(false)
@@ -576,6 +578,7 @@ export default function VentasPage() {
     if (!detalle || isNaN(entrada) || entrada <= 0) return
 
     const esUSD = abonoMoneda === 'USD'
+    if (!sucAbono) { alert('Elige en qué sucursal estás.'); return }
     if (esUSD && !abonoTC) { alert('No hay tipo de cambio disponible. Reintenta.'); return }
 
     // Monto en pesos (para saldo/caja). En USD: dólares × tipo de cambio.
@@ -617,7 +620,7 @@ export default function VentasPage() {
 
     // 2. Registrar pago en pagos_venta
     // La sucursal del pago es siempre donde está trabajando hoy el usuario (check-in)
-    const sucursalPago = getSucursalActual()
+    const sucursalPago = sucAbono ?? getSucursalActual()
     const { error: errPago } = await supabase.from('pagos_venta').insert({
       venta_id:       detalle.uuid,
       folio_venta:    detalle.id,
@@ -1384,12 +1387,13 @@ export default function VentasPage() {
                         recibido={abonoRecibido} setRecibido={setAbonoRecibido} />
                     )}
                   </div>
+                  {uiSucAbono}
                   <div className="flex gap-2">
                     <button onClick={() => setShowAbono(false)}
                       className="flex-1 py-2 border border-zinc-200 rounded text-sm text-zinc-500 hover:bg-white transition-colors">
                       Cancelar
                     </button>
-                    <button onClick={registrarAbono} disabled={!abonoMonto || parseFloat(abonoMonto) <= 0 || guardandoAbono || (abonoMoneda === 'USD' && !abonoTC)}
+                    <button onClick={registrarAbono} disabled={!abonoMonto || parseFloat(abonoMonto) <= 0 || guardandoAbono || !sucAbono || (abonoMoneda === 'USD' && !abonoTC)}
                       className="flex-1 py-2 bg-[#0B0E14] text-white rounded text-sm font-bold hover:bg-[#1A1D27] disabled:opacity-40 transition-colors">
                       {guardandoAbono ? 'Guardando...' : 'Registrar abono'}
                     </button>

@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Eye, EyeOff, AlertCircle, Clock } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { getSucursalEquipo } from '@/lib/session'
 import { APP_VERSION_FULL, APP_BUILD_TITLE } from '@/lib/version'
 
 function LoginForm() {
@@ -73,7 +74,8 @@ function LoginForm() {
       apodo:         usuarioData.apodo || usuarioData.nombre.split(' ')[0],
       iniciales:     usuarioData.iniciales || usuarioData.nombre.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase(),
       rol:           usuarioData.rol,
-      sucursal:      usuarioData.sucursal ?? '',
+      // Vendedoras y gerente en un equipo de sucursal: la del equipo. Admin: empieza viendo todas.
+      sucursal:      usuarioData.rol === 'administrador' ? 'Todas' : (getSucursalEquipo() ?? usuarioData.sucursal ?? ''),
       nombre_receta: usuarioData.nombre_receta ?? '',
     }
     localStorage.setItem('optios_demo_user', JSON.stringify(perfil))

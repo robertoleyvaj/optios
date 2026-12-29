@@ -2,6 +2,12 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.27.0 (28 dic 2026)
+- Sucursal por equipo: cada computadora y teléfono recuerda su sucursal en su navegador; ya no "brinca" porque la misma cuenta esté abierta en otra óptica.
+- Vendedoras: cambiar la sucursal del equipo pide confirmar. Admin y gerente cambian solo lo que ven (incluye "Todas").
+- Admin (y gerente en su teléfono): al vender o cobrar se elige la sucursal; lo elegido dura el día y al día siguiente vuelve a "Todas".
+- "Venta en: …" visible antes de guardar en Nueva venta, abono de Ventas y entrega en Laboratorio.
+
 ## v2.26.0 (28 dic 2026)
 - Cobros en efectivo: "Efectivo recibido" y el cambio calculado debajo del monto (Nueva venta, abono en Ventas y entrega en Laboratorio). Solo entra lo cobrado.
 - Pago en dólares con cambio en pesos: entran a caja los dólares recibidos y el cambio en pesos se anota solo como "Cambio dado" (no toca Finanzas).

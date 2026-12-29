@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { hoyLocal } from '@/lib/fecha'
+import { getSucursalEquipo, setSucursalEquipo } from '@/lib/session'
 import { MapPin, CheckCircle2, Monitor } from 'lucide-react'
 
 const SUCURSALES = ['Baja Visión', '5 de Mayo', 'Plaza Laureles']
@@ -41,23 +42,18 @@ export default function CheckInModal() {
 
         const hoy = hoyLocal()
 
-        // Primero revisar localStorage — si ya hizo check-in hoy, no mostrar modal
-        if (u.checkInDate === hoy && u.sucursal) return
-
-        // Intentar verificar en DB (best-effort, puede fallar si la tabla no existe)
-        try {
-          const sb = createClient()
-          const { data } = await sb
-            .from('check_ins')
-            .select('id, sucursal')
-            .eq('usuario_nombre', u.nombre)
-            .eq('fecha', hoy)
-            .single()
-          if (data) {
-            localStorage.setItem('optios_demo_user', JSON.stringify({ ...u, sucursal: data.sucursal, checkInDate: hoy }))
-            return
+        // La sucursal es la de ESTE equipo (se elige una vez y se recuerda). Ya no se toma la que la
+        // misma cuenta haya marcado en otro equipo: eso hacía que las ventas "brincaran" de sucursal.
+        const eq = getSucursalEquipo()
+        if (eq) {
+          if (u.checkInDate !== hoy || u.sucursal !== eq) {
+            localStorage.setItem('optios_demo_user', JSON.stringify({ ...u, sucursal: eq, checkInDate: hoy }))
+            try { await createClient().from('check_ins').upsert({ usuario_nombre: u.nombre, sucursal: eq, fecha: hoy }, { onConflict: 'usuario_nombre,fecha' }) } catch { /* noop */ }
           }
-        } catch { /* tabla no existe aún, ignorar */ }
+          return
+        }
+        // Gerente sin equipo de sucursal (su teléfono): no se le pregunta; elige al cobrar
+        if (u.rol === 'gerente') return
 
         // No hay check-in hoy → mostrar modal
         setVisible(true)
@@ -75,6 +71,7 @@ export default function CheckInModal() {
         { usuario_nombre: nombre, sucursal, fecha: hoy },
         { onConflict: 'usuario_nombre,fecha' }
       )
+      setSucursalEquipo(sucursal)   // este equipo queda en esa sucursal
       // Guardar sucursal + fecha en localStorage (evita el loop al recargar)
       const raw = localStorage.getItem('optios_demo_user')
       if (raw) {

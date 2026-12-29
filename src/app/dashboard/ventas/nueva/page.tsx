@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react'
 import RecibidoCambio from '@/components/RecibidoCambio'
+import { useSucursalCobro } from '@/components/SucursalCobro'
 import { registrarCambioEnCaja } from '@/lib/cambio'
 import { useEscribiendo } from '@/hooks/useEscribiendo'
 import { useSearchParams } from 'next/navigation'
@@ -482,6 +483,8 @@ export default function NuevaVentaPage() {
   // Moneda en efectivo (MXN / USD)
   const [moneda, setMoneda] = useState<'MXN' | 'USD'>('MXN') // moneda de cobro (solo efectivo)
   const [tipoCambio, setTipoCambio] = useState<number | null>(null)
+  const [sucCobro, uiSucCobro] = useSucursalCobro()   // dónde se registra la venta (el admin la elige)
+  useEffect(() => { if (sucCobro) setSucursal(sucCobro) }, [sucCobro])
   const [recibidoEf, setRecibidoEf] = useState('')   // efectivo que entregó el paciente (solo para calcular el cambio)
   const [loadingTC, setLoadingTC] = useState(false)
   const [tcError, setTcError] = useState(false)
@@ -2779,6 +2782,7 @@ ${ticketLogo ? `<img src="${ticketLogo}" class="logo" alt="" />` : ''}
                 : ''
               return motivo ? <p className="mx-6 mb-3 px-4 py-2.5 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg">{motivo}</p> : null
             })()}
+            {!esCotizacion && <div className="mx-6 mb-3">{uiSucCobro}</div>}
             {/* Botones siempre a la vista, aunque la ventana sea más alta que la pantalla */}
             <div className="sticky bottom-0 bg-white px-6 pt-3 pb-5 flex gap-3 border-t border-zinc-100">
               <button
@@ -2815,7 +2819,7 @@ ${ticketLogo ? `<img src="${ticketLogo}" class="logo" alt="" />` : ''}
                       handleFinalizar(esCotizacion)
                     }
                   }}
-                  disabled={guardando || (!esCotizacion && !usoListo) || (!esCotizacion && (modoPago === 'liquidar' ? !pagoValido : (recibido > 0 && !pagoValido)))}
+                  disabled={guardando || (!esCotizacion && !sucCobro) || (!esCotizacion && !usoListo) || (!esCotizacion && (modoPago === 'liquidar' ? !pagoValido : (recibido > 0 && !pagoValido)))}
                   className="flex-1 py-3 bg-[#0D9488] text-white rounded-md text-sm font-bold hover:bg-teal-500 active:scale-[0.99] transition-all disabled:opacity-50"
                 >
                   {guardando ? 'Guardando...' : esCotizacion ? 'Generar cotización' : 'Finalizar venta'}

@@ -18,6 +18,7 @@ import { leerTelefono, telefonoTexto, nombreLada, numeroInternacional } from '@/
 import { getSucursalActual, getUsuarioLocal } from '@/lib/session'
 import { createClient } from '@/lib/supabase/client'
 import RecibidoCambio from '@/components/RecibidoCambio'
+import { useSucursalCobro } from '@/components/SucursalCobro'
 import { registrarCambioEnCaja } from '@/lib/cambio'
 import {
   FORMAS_PAGO_ABONO, leerVentaParaAbono, montoEnPesos, registrarAbonoVenta,
@@ -735,6 +736,7 @@ function ModalEntrega({ o, rol, ventaId, folioVenta, onCerrar, onAbono, onEntreg
   const [monto, setMonto] = useState('')
   const [tc, setTc] = useState<number | null>(null)
   const [recibido, setRecibido] = useState('')
+  const [sucCobro, uiSucCobro] = useSucursalCobro()   // dónde se registra el abono (el admin la elige)
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   const sinVenta = !ventaId && !folioVenta
@@ -785,14 +787,14 @@ function ModalEntrega({ o, rol, ventaId, folioVenta, onCerrar, onAbono, onEntreg
       const u = getUsuarioLocal()
       const rec = parseFloat(recibido) || 0
       const r = await registrarAbonoVenta({
-        venta, entrada: parseFloat(monto), forma, tc, sucursalPago: getSucursalActual(),
+        venta, entrada: parseFloat(monto), forma, tc, sucursalPago: sucCobro ?? getSucursalActual(),
         usuarioNombre: u.nombre ?? '', usuarioId: u.id ?? null,
         recibidoUsd: forma === 'usd' ? rec : undefined,
       })
       if (!r.ok) { setError(r.error); return }
       // Pagó con dólares de más: el cambio sale en pesos del cajón (se anota solo)
       if (forma === 'usd' && tc && rec * tc > r.monto) {
-        const e = await registrarCambioEnCaja({ monto: rec * tc - r.monto, sucursal: getSucursalActual(), folio: venta.folio })
+        const e = await registrarCambioEnCaja({ monto: rec * tc - r.monto, sucursal: sucCobro ?? getSucursalActual(), folio: venta.folio })
         if (e) setError(`El abono quedó registrado, pero no se pudo anotar el cambio en caja (${e}). Anótelo a mano.`)
       }
       setRecibido('')
@@ -812,7 +814,7 @@ function ModalEntrega({ o, rol, ventaId, folioVenta, onCerrar, onAbono, onEntreg
       pie={<>
         <button onClick={onCerrar} className={bSec}>Cancelar</button>
         {!cargando && venta && saldo > 0
-          ? <button onClick={abonar} disabled={guardando || !(entrada > 0) || (forma === 'usd' && !tc)} className={bPri}>{guardando ? 'Registrando…' : 'Registrar abono'}</button>
+          ? <button onClick={abonar} disabled={guardando || !sucCobro || !(entrada > 0) || (forma === 'usd' && !tc)} className={bPri}>{guardando ? 'Registrando…' : 'Registrar abono'}</button>
           : <button onClick={entregar} disabled={!puedeEntregar || guardando} className={bPri}><Package className="w-4 h-4" />{guardando ? 'Guardando…' : 'Confirmar entrega'}</button>}
       </>}>
       <div><p className="text-sm font-semibold text-zinc-900">{o.paciente}</p>
@@ -853,6 +855,7 @@ function ModalEntrega({ o, rol, ventaId, folioVenta, onCerrar, onAbono, onEntreg
                 recibido={recibido} setRecibido={setRecibido} />
             )}
           </div>
+          {uiSucCobro}
           {error && <p className="text-[12.5px] text-red-600">{error}</p>}
         </>
       ) : (
