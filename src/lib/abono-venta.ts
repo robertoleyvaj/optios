@@ -49,6 +49,7 @@ export async function registrarAbonoVenta(p: {
   sucursalPago: string         // donde está trabajando hoy el usuario
   usuarioNombre: string
   usuarioId: string | null
+  recibidoUsd?: number         // dólares que entregó el paciente (si dio de más y se le regresa cambio en pesos)
 }): Promise<{ ok: true; nuevoSaldo: number; monto: number } | { ok: false; error: string }> {
   const { venta, entrada, forma, tc } = p
   if (!(entrada > 0)) return { ok: false, error: 'Capture un monto válido.' }
@@ -80,7 +81,7 @@ export async function registrarAbonoVenta(p: {
     registrado_por: p.usuarioNombre,
     usuario_id:     p.usuarioId,
     moneda:         esUSD ? 'USD' : 'MXN',
-    monto_origen:   esUSD ? entrada : null,
+    monto_origen:   esUSD ? (p.recibidoUsd && p.recibidoUsd > entrada ? p.recibidoUsd : entrada) : null,
     tipo_cambio:    esUSD ? tc : null,
   })
   if (errPago) {

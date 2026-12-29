@@ -1,6 +1,8 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
+import RecibidoCambio from '@/components/RecibidoCambio'
+import { registrarCambioEnCaja } from '@/lib/cambio'
 import { useEscribiendo } from '@/hooks/useEscribiendo'
 import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -480,6 +482,7 @@ export default function NuevaVentaPage() {
   // Moneda en efectivo (MXN / USD)
   const [moneda, setMoneda] = useState<'MXN' | 'USD'>('MXN') // moneda de cobro (solo efectivo)
   const [tipoCambio, setTipoCambio] = useState<number | null>(null)
+  const [recibidoEf, setRecibidoEf] = useState('')   // efectivo que entregó el paciente (solo para calcular el cambio)
   const [loadingTC, setLoadingTC] = useState(false)
   const [tcError, setTcError] = useState(false)
   const [ticketLogo, setTicketLogo] = useState<string>('')  // logo configurable del ticket
@@ -1111,6 +1114,9 @@ export default function NuevaVentaPage() {
           })
 
           // pagos_venta (fuente de verdad de la caja)
+          // Pagó con dólares de más (una sola línea en efectivo USD): entran todos los dólares y el cambio sale en pesos
+          const recUsd = x.metodo === 'efectivo' && x.esUSDLinea && lineasPago.length === 1 ? (parseFloat(recibidoEf) || 0) : 0
+          const conCambioUsd = recUsd > x.montoOrigen
           const { error: errPago } = await supabase.from('pagos_venta').insert({
             venta_id:       ventaId,
             folio_venta:    folio,
@@ -1118,7 +1124,7 @@ export default function NuevaVentaPage() {
             monto:          x.montoPesos,
             metodo_pago:    x.metodo,
             moneda:         x.moneda,
-            monto_origen:   x.montoOrigen,
+            monto_origen:   conCambioUsd ? recUsd : x.montoOrigen,
             tipo_cambio:    tcLinea,
             tipo:           tipoPago,
             sucursal,
@@ -1128,6 +1134,9 @@ export default function NuevaVentaPage() {
           if (errPago) {
             console.error('pagos_venta insert error:', errPago)
             setErrorGuardado(`⚠️ Venta guardada (${folio}) pero un pago falló: ${errPago.message}. Avisa a Rob.`)
+          } else if (conCambioUsd && tipoCambio) {
+            const eC = await registrarCambioEnCaja({ monto: recUsd * tipoCambio - x.montoPesos, sucursal, folio })
+            if (eC) setErrorGuardado(`Venta guardada (${folio}), pero no se pudo anotar el cambio en caja: ${eC}. Anótelo a mano.`)
           }
 
           // comisión terminal por cada línea de tarjeta
@@ -2637,6 +2646,14 @@ ${ticketLogo ? `<img src="${ticketLogo}" class="logo" alt="" />` : ''}
                         </div>
                       ))}
                     </div>
+
+                    {/* Efectivo recibido y cambio (solo con una línea en efectivo) */}
+                    {lineasPago.length === 1 && lineasPago[0].metodo === 'efectivo' && (lineasPago[0].moneda === 'MXN' || tipoCambio) && (
+                      <RecibidoCambio
+                        aCobrarPesos={lineasPago[0].moneda === 'USD' ? (Number(lineasPago[0].monto) || 0) * (tipoCambio ?? 0) : (Number(lineasPago[0].monto) || 0)}
+                        aCobrarOrigen={Number(lineasPago[0].monto) || 0} moneda={lineasPago[0].moneda} tc={tipoCambio}
+                        recibido={recibidoEf} setRecibido={setRecibidoEf} />
+                    )}
 
                     {/* Equivalencia USD → pesos */}
                     {usaDolares && tipoCambio && (

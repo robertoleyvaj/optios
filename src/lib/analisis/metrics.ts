@@ -414,7 +414,7 @@ export function computeMetrics(d: MesData) {
 
   // ── Calidad e integridad ──
   const catConocidas = new Set(['renta', 'nomina', 'bonos_comisiones', 'proveedores', 'servicios', 'mantenimiento',
-    'marketing', 'papeleria', 'limpieza', 'otros', 'comision_terminal', 'bono_diario', 'adelanto', 'comisiones', 'compras', 'retiro_admin'])
+    'marketing', 'papeleria', 'limpieza', 'otros', 'comision_terminal', 'bono_diario', 'adelanto', 'comisiones', 'compras', 'retiro_admin', 'cambio'])
   const diasSinCorte: string[] = []
   for (const s of SUCS) {
     const dset = new Set(d.cortes.filter(c => c.sucursal === s).map(c => c.fecha))

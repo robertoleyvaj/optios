@@ -14,6 +14,8 @@ import { registrarComisionTerminal } from '@/lib/comisiones'
 import { getSucursalActual, getUsuarioLocal } from '@/lib/session'
 import { cuponTicketHtml } from '@/lib/cupones'
 import { ticketVentaHtml } from '@/lib/ticket-venta'
+import RecibidoCambio from '@/components/RecibidoCambio'
+import { registrarCambioEnCaja } from '@/lib/cambio'
 import { PrintModal, rowToOrden, COLUMNAS_ORDEN_PUBLICAS } from '@/app/dashboard/laboratorio/ImprimirOrden'
 import type { OrdenLab } from '@/app/dashboard/laboratorio/tipos'
 
@@ -372,6 +374,7 @@ export default function VentasPage() {
   const [abonoMoneda, setAbonoMoneda] = useState<'MXN' | 'USD'>('MXN')
   const [abonoTC, setAbonoTC]         = useState<number | null>(null)
   const [abonoLoadingTC, setAbonoLoadingTC] = useState(false)
+  const [abonoRecibido, setAbonoRecibido] = useState('')   // efectivo que entregó el paciente (para el cambio)
   // ── Modificar venta (solo admin) ──
   const [modificar, setModificar]     = useState(false)
   const [itemsMod, setItemsMod]       = useState<ItemVenta[]>([])
@@ -577,7 +580,8 @@ export default function VentasPage() {
 
     // Monto en pesos (para saldo/caja). En USD: dólares × tipo de cambio.
     const tc = esUSD ? (abonoTC as number) : null
-    const montoOrigen = esUSD ? entrada : null   // los dólares capturados
+    const recUsd = esUSD ? (parseFloat(abonoRecibido) || 0) : 0
+    const montoOrigen = esUSD ? (recUsd > entrada ? recUsd : entrada) : null   // dólares que entraron a caja
     let monto = esUSD ? Math.round(entrada * (tc as number)) : entrada
 
     // Validación: no permitir pagar más de lo que se debe (con tolerancia por redondeo USD)
@@ -634,6 +638,11 @@ export default function VentasPage() {
       setGuardandoAbono(false)
       return
     }
+    // Pagó con dólares de más: el cambio sale en pesos del cajón (se anota solo)
+    if (esUSD && tc && recUsd > entrada) {
+      const eC = await registrarCambioEnCaja({ monto: recUsd * tc - monto, sucursal: sucursalPago, folio: detalle.id })
+      if (eC) alert(`El abono quedó registrado, pero no se pudo anotar el cambio en caja (${eC}). Anótelo a mano.`)
+    }
 
     // 3. Comisión terminal automática si se cobró con tarjeta
     await registrarComisionTerminal({
@@ -655,6 +664,7 @@ export default function VentasPage() {
     setVentas(prev => prev.map(v => v.id === detalle.id ? ventaActualizada : v))
     setDetalle(ventaActualizada)
     setAbonoMonto('')
+    setAbonoRecibido('')
     setAbonoMoneda('MXN')
     setShowAbono(false)
     setGuardandoAbono(false)
@@ -1367,6 +1377,12 @@ export default function VentasPage() {
                       </select>
                       <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none" />
                     </div>
+                    {abonoMetodo === 'efectivo' && (abonoMoneda === 'MXN' || abonoTC) && (
+                      <RecibidoCambio
+                        aCobrarPesos={abonoMoneda === 'USD' ? (parseFloat(abonoMonto) || 0) * (abonoTC ?? 0) : (parseFloat(abonoMonto) || 0)}
+                        aCobrarOrigen={parseFloat(abonoMonto) || 0} moneda={abonoMoneda} tc={abonoTC}
+                        recibido={abonoRecibido} setRecibido={setAbonoRecibido} />
+                    )}
                   </div>
                   <div className="flex gap-2">
                     <button onClick={() => setShowAbono(false)}

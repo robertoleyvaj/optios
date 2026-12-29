@@ -17,6 +17,8 @@ import { mensajeWhatsApp, enlaceWhatsApp } from '@/lib/mensajes'
 import { leerTelefono, telefonoTexto, nombreLada, numeroInternacional } from '@/lib/telefono'
 import { getSucursalActual, getUsuarioLocal } from '@/lib/session'
 import { createClient } from '@/lib/supabase/client'
+import RecibidoCambio from '@/components/RecibidoCambio'
+import { registrarCambioEnCaja } from '@/lib/cambio'
 import {
   FORMAS_PAGO_ABONO, leerVentaParaAbono, montoEnPesos, registrarAbonoVenta,
   type FormaPagoAbono, type VentaParaAbono,
@@ -732,6 +734,7 @@ function ModalEntrega({ o, rol, ventaId, folioVenta, onCerrar, onAbono, onEntreg
   const [forma, setForma] = useState<FormaPagoAbono>('efectivo')
   const [monto, setMonto] = useState('')
   const [tc, setTc] = useState<number | null>(null)
+  const [recibido, setRecibido] = useState('')
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   const sinVenta = !ventaId && !folioVenta
@@ -765,7 +768,7 @@ function ModalEntrega({ o, rol, ventaId, folioVenta, onCerrar, onAbono, onEntreg
   useEffect(() => { const t = setTimeout(cargar, 0); return () => clearTimeout(t) }, [cargar])
 
   const elegir = async (f: FormaPagoAbono) => {
-    setForma(f); setError('')
+    setForma(f); setError(''); setRecibido('')
     if (f === 'usd') {
       let t = tc
       if (!t) {
@@ -780,11 +783,19 @@ function ModalEntrega({ o, rol, ventaId, folioVenta, onCerrar, onAbono, onEntreg
     setError(''); setGuardando(true)
     try {
       const u = getUsuarioLocal()
+      const rec = parseFloat(recibido) || 0
       const r = await registrarAbonoVenta({
         venta, entrada: parseFloat(monto), forma, tc, sucursalPago: getSucursalActual(),
         usuarioNombre: u.nombre ?? '', usuarioId: u.id ?? null,
+        recibidoUsd: forma === 'usd' ? rec : undefined,
       })
       if (!r.ok) { setError(r.error); return }
+      // Pagó con dólares de más: el cambio sale en pesos del cajón (se anota solo)
+      if (forma === 'usd' && tc && rec * tc > r.monto) {
+        const e = await registrarCambioEnCaja({ monto: rec * tc - r.monto, sucursal: getSucursalActual(), folio: venta.folio })
+        if (e) setError(`El abono quedó registrado, pero no se pudo anotar el cambio en caja (${e}). Anótelo a mano.`)
+      }
+      setRecibido('')
       onAbono()
       await cargar()
     } finally { setGuardando(false) }
@@ -837,6 +848,10 @@ function ModalEntrega({ o, rol, ventaId, folioVenta, onCerrar, onAbono, onEntreg
               ? (tc ? <p className="text-[11.5px] text-zinc-500 mt-1.5">Tipo de cambio ${tc.toFixed(2)} · equivale a {$$(equivale)} MXN · para liquidar: USD ${Math.round(saldo / tc)}</p>
                     : <p className="text-[11.5px] text-red-600 mt-1.5">No hay tipo de cambio configurado (Ajustes → Pagos).</p>)
               : <p className="text-[11.5px] text-zinc-500 mt-1.5">Máximo {$$(saldo)}{entrada > 0 && entrada < saldo ? ` · quedará un saldo de ${$$(saldo - entrada)}` : ''}</p>}
+            {(forma === 'efectivo' || (forma === 'usd' && tc)) && (
+              <RecibidoCambio aCobrarPesos={forma === 'usd' ? equivale : entrada} aCobrarOrigen={entrada} moneda={forma === 'usd' ? 'USD' : 'MXN'} tc={tc}
+                recibido={recibido} setRecibido={setRecibido} />
+            )}
           </div>
           {error && <p className="text-[12.5px] text-red-600">{error}</p>}
         </>

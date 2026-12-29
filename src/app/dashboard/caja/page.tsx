@@ -93,6 +93,7 @@ const CATEGORIAS_EGRESO = [
   { value: 'adelanto',           label: 'Adelanto sueldo' },
   { value: 'retiro_admin',       label: 'Retiro admin' },
   { value: 'compras',            label: 'Compras' },
+  { value: 'cambio',             label: 'Cambio dado' },
   { value: 'otros',              label: 'Otro' },
 ]
 

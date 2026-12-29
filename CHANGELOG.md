@@ -2,6 +2,10 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.26.0 (28 dic 2026)
+- Cobros en efectivo: "Efectivo recibido" y el cambio calculado debajo del monto (Nueva venta, abono en Ventas y entrega en Laboratorio). Solo entra lo cobrado.
+- Pago en dólares con cambio en pesos: entran a caja los dólares recibidos y el cambio en pesos se anota solo como "Cambio dado" (no toca Finanzas).
+
 ## v2.25.0 (28 dic 2026)
 - Pagos → Movimientos: historial de todo (personal, óptica, ingresos y pagos fijos marcados) con buscador por concepto, total y promedio, filtros, vista por concepto y edición o borrado de cada movimiento.
 - Pagos → Más: editar pagos fijos (nombre, monto de aquí en adelante y día de pago).
