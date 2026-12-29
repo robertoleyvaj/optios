@@ -217,6 +217,22 @@ export default function VistaTienda({ ordenes, sucursal, rol, onPrint, onUpdate,
     } finally { setGuardando(false) }
   }
 
+  // ── Lada elegida a mano: se guarda en la orden y en el expediente para no volver a preguntar ──
+  const guardarLada = async (o: OrdenLab, lada: string) => {
+    const t = leerTelefono(o.telefono)
+    if (!t.valido || t.lada) return
+    const nuevo = `+${lada}${t.numero}`
+    onUpdate(o.id, { telefono: nuevo })
+    if (o.pacienteId) {
+      const sb = createClient()
+      const { data: p } = await sb.from('pacientes').select('telefono').eq('id', o.pacienteId).maybeSingle()
+      // solo si el expediente tiene ese mismo número sin lada (no se pisa otro teléfono)
+      if (p && leerTelefono(p.telefono as string).numero === t.numero && !leerTelefono(p.telefono as string).lada)
+        await sb.from('pacientes').update({ telefono: nuevo }).eq('id', o.pacienteId)
+    }
+    setToast('Lada guardada')
+  }
+
   // ── WhatsApp ──
   const mensajeDe = (o: OrdenLab) => {
     const dias = diasListo(o)
@@ -363,7 +379,7 @@ export default function VistaTienda({ ordenes, sucursal, rol, onPrint, onUpdate,
       {modal?.tipo === 'wa' && (() => {
         const o = modal.cola[modal.i]
         if (!o) return null
-        return <ModalWA key={o.id} o={o} n={modal.i + 1} total={modal.cola.length} dias={diasListo(o)} texto={mensajeDe(o)}
+        return <ModalWA key={o.id} o={o} onGuardarLada={l => guardarLada(o, l)} n={modal.i + 1} total={modal.cola.length} dias={diasListo(o)} texto={mensajeDe(o)}
           onCerrar={() => setModal(null)}
           onEnviado={async () => {
             await registrarWA(o)
@@ -378,7 +394,7 @@ export default function VistaTienda({ ordenes, sucursal, rol, onPrint, onUpdate,
           onAbono={() => cargarInfo(modal.o.supabaseId)}
           onEntregar={() => { onUpdate(modal.o.id, { estado: 'entregado' }); setModal(null); cerrar(); setToast('Entrega registrada') }} />
       )}
-      {modal?.tipo === 'llamar' && <ModalLlamar o={modal.o} onCerrar={() => setModal(null)} />}
+      {modal?.tipo === 'llamar' && <ModalLlamar o={modal.o} onGuardarLada={l => guardarLada(modal.o, l)} onCerrar={() => setModal(null)} />}
       {modal?.tipo === 'incidencia' && (
         <ModalIncidencia o={modal.o} onCerrar={() => setModal(null)}
           onReportar={motivo => { onProblema(modal.o, motivo); setModal(null); cerrar(); setToast('Incidencia reportada. Pasó a Retrasos e incidencias') }} />
@@ -658,13 +674,13 @@ function Hoja({ titulo, onCerrar, children, pie }: { titulo: string; onCerrar: (
 const bSec = 'inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-zinc-200 text-[13px] font-semibold text-zinc-700 hover:bg-zinc-50'
 const bPri = 'inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B0E14] text-white text-[13px] font-semibold hover:bg-zinc-800 disabled:opacity-40'
 
-function SelectorLada({ lada, setLada }: { lada: string; setLada: (l: string) => void }) {
+function SelectorLada({ lada, setLada, onGuardar }: { lada: string; setLada: (l: string) => void; onGuardar?: (l: string) => void }) {
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5">
-      <p className="text-[12px] text-amber-800 mb-2">Este teléfono no tiene lada registrada. Elija el país antes de continuar.</p>
+      <p className="text-[12px] text-amber-800 mb-2">Este teléfono no tiene lada registrada. Elija el país; se guardará en la orden y en el expediente.</p>
       <div className="inline-flex bg-white rounded-lg p-[3px] gap-0.5 border border-amber-200">
         {[['52', 'México +52'], ['1', 'EE.UU. +1']].map(([k, t]) => (
-          <button key={k} onClick={() => setLada(k)}
+          <button key={k} onClick={() => { setLada(k); onGuardar?.(k) }}
             className={`px-3 py-1.5 rounded-md text-[12.5px] font-semibold ${lada === k ? 'bg-[#0B0E14] text-white' : 'text-zinc-600'}`}>{t}</button>
         ))}
       </div>
@@ -672,8 +688,8 @@ function SelectorLada({ lada, setLada }: { lada: string; setLada: (l: string) =>
   )
 }
 
-function ModalWA({ o, n, total, dias, texto, onCerrar, onEnviado, onOmitir }: {
-  o: OrdenLab; n: number; total: number; dias: number; texto: string; onCerrar: () => void; onEnviado: () => void; onOmitir: () => void
+function ModalWA({ o, n, total, dias, texto, onCerrar, onEnviado, onOmitir, onGuardarLada }: {
+  o: OrdenLab; n: number; total: number; dias: number; texto: string; onCerrar: () => void; onEnviado: () => void; onOmitir: () => void; onGuardarLada: (l: string) => void
 }) {
   const [txt, setTxt] = useState(texto)
   const tel = leerTelefono(o.telefono)
@@ -693,14 +709,14 @@ function ModalWA({ o, n, total, dias, texto, onCerrar, onEnviado, onOmitir }: {
         <span className="text-[12px] text-zinc-500">Enviar a</span>
         <span className="text-[15px] font-semibold tabular-nums text-zinc-900">{destino}</span>
       </div>
-      {!tel.lada && <SelectorLada lada={lada} setLada={setLada} />}
+      {!tel.lada && <SelectorLada lada={lada} setLada={setLada} onGuardar={onGuardarLada} />}
       <textarea value={txt} onChange={e => setTxt(e.target.value)} rows={6}
         className="w-full rounded-xl bg-green-50 border border-green-100 text-green-900 text-[13.5px] leading-relaxed px-3.5 py-3 resize-y focus:outline-none focus:border-green-300" />
     </Hoja>
   )
 }
 
-function ModalLlamar({ o, onCerrar }: { o: OrdenLab; onCerrar: () => void }) {
+function ModalLlamar({ o, onCerrar, onGuardarLada }: { o: OrdenLab; onCerrar: () => void; onGuardarLada: (l: string) => void }) {
   const tel = leerTelefono(o.telefono)
   const [lada, setLada] = useState(tel.lada ?? '52')
   const [copiado, setCopiado] = useState(false)
@@ -721,7 +737,7 @@ function ModalLlamar({ o, onCerrar }: { o: OrdenLab; onCerrar: () => void }) {
           <p className="text-[12px] text-zinc-500 mt-2">Desde un teléfono en México marque: <b className="tabular-nums text-zinc-700">{comoMarcar}</b></p>
         </div>
       ) : <p className="text-[12.5px] rounded-xl px-3.5 py-2.5 bg-red-50 border border-red-200 text-red-700">El teléfono registrado ({o.telefono || 'vacío'}) no es válido. Corríjalo en el expediente del paciente.</p>}
-      {tel.valido && !tel.lada && <SelectorLada lada={lada} setLada={setLada} />}
+      {tel.valido && !tel.lada && <SelectorLada lada={lada} setLada={setLada} onGuardar={onGuardarLada} />}
       <p className="text-[11.5px] text-zinc-500">Al terminar, registre el resultado del contacto en el resumen.</p>
     </Hoja>
   )

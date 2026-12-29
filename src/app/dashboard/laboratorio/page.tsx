@@ -682,6 +682,7 @@ export default function LaboratorioPage() {
     const dbChanges: Record<string, unknown> = {}
     if (changes.estado           !== undefined) dbChanges.estado              = changes.estado
     if (changes.laboratorio      !== undefined) dbChanges.laboratorio         = changes.laboratorio
+    if (changes.telefono         !== undefined) dbChanges.telefono            = changes.telefono
     if (changes.costoLab         !== undefined) dbChanges.costo_lab           = changes.costoLab
     if (changes.metodoPagoLab    !== undefined) dbChanges.metodo_pago_lab     = changes.metodoPagoLab
     if (changes.pagadoLab        !== undefined) dbChanges.pagado_lab          = changes.pagadoLab

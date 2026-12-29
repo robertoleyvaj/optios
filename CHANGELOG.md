@@ -2,6 +2,10 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.27.1 (28 dic 2026)
+- Nueva venta: el teléfono del cliente lleva lada (MX +52 / EE.UU. +1); los números de 10 dígitos se guardan con su lada en la venta, el expediente y la orden de laboratorio.
+- Laboratorio: al elegir la lada de un teléfono que no la tenía (Llamar o WhatsApp), se guarda en la orden y en el expediente para no volver a preguntar.
+
 ## v2.27.0 (28 dic 2026)
 - Sucursal por equipo: cada computadora y teléfono recuerda su sucursal en su navegador; ya no "brinca" porque la misma cuenta esté abierta en otra óptica.
 - Vendedoras: cambiar la sucursal del equipo pide confirmar. Admin y gerente cambian solo lo que ven (incluye "Todas").

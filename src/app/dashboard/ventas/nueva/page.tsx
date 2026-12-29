@@ -182,6 +182,14 @@ export default function NuevaVentaPage() {
   const [clienteNombre, setClienteNombre] = useState('')
   const [clienteApellido, setClienteApellido] = useState('')
   const [clienteTelefono, setClienteTelefono] = useState('')
+  const [ladaCliente, setLadaCliente] = useState<'+52' | '+1'>('+52')
+  // Teléfono con lada: si se escribió sin "+" y son 10 dígitos, se le pone la lada elegida (México o EE.UU.)
+  const telConLada = (t: string) => {
+    const v = (t ?? '').trim(), d = v.replace(/\D/g, '')
+    if (!d) return ''
+    if (v.startsWith('+')) return v
+    return d.length === 10 ? `${ladaCliente}${d}` : v
+  }
   const [clientesSuggestions, setClientesSuggestions] = useState<Cliente[]>([])
   const [recetaPaciente, setRecetaPaciente] = useState<{
     od_esfera: string; od_cilindro: string; od_eje: string; od_add: string
@@ -976,7 +984,7 @@ export default function NuevaVentaPage() {
             .insert({
               nombre:             clienteNombre.trim(),
               apellido:           clienteApellido.trim() || null,
-              telefono:           clienteTelefono.trim() || null,
+              telefono:           telConLada(clienteTelefono) || null,
               sucursal_principal: sucursal,
             })
             .select('id')
@@ -992,7 +1000,7 @@ export default function NuevaVentaPage() {
           folio,
           paciente_id:       pacienteId,
           paciente_nombre:   `${clienteNombre} ${clienteApellido}`.trim(),
-          paciente_telefono: clienteTelefono,
+          paciente_telefono: telConLada(clienteTelefono),
           sucursal,
           subtotal:    subtotalDB,
           total:       totalDB,
@@ -1213,7 +1221,7 @@ export default function NuevaVentaPage() {
             folio_venta:      folio,
             venta_id:         ventaId,
             paciente:         `${clienteNombre} ${clienteApellido}`.trim() || 'Sin nombre',
-            telefono:         clienteTelefono,
+            telefono:         telConLada(clienteTelefono),
             sucursal,
             estado:           'recibido',
             fecha_ingreso:    hoy,
@@ -2000,12 +2008,22 @@ ${ticketLogo ? `<img src="${ticketLogo}" class="logo" alt="" />` : ''}
             <label className="block text-xs font-medium text-zinc-500 mb-1.5">
               <span className="flex items-center gap-1.5"><Phone className="w-3.5 h-3.5" /> Teléfono de contacto</span>
             </label>
-            <input
-              value={clienteTelefono}
-              onChange={e => setClienteTelefono(e.target.value)}
-              placeholder="686 000 0000"
-              className="w-full py-2.5 px-4 text-sm border border-zinc-200 rounded-md bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30 placeholder:text-zinc-400"
-            />
+            <div className="flex gap-2">
+              {!clienteTelefono.trim().startsWith('+') && (
+                <select value={ladaCliente} onChange={e => setLadaCliente(e.target.value as '+52' | '+1')} aria-label="Lada"
+                  className="py-2.5 px-2 text-sm border border-zinc-200 rounded-md bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30">
+                  <option value="+52">MX +52</option>
+                  <option value="+1">EE.UU. +1</option>
+                </select>
+              )}
+              <input
+                value={clienteTelefono}
+                onChange={e => setClienteTelefono(e.target.value)}
+                placeholder="661 000 0000"
+                inputMode="tel"
+                className="flex-1 min-w-0 py-2.5 px-4 text-sm border border-zinc-200 rounded-md bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30 placeholder:text-zinc-400"
+              />
+            </div>
           </div>
         </div>
       </div>
