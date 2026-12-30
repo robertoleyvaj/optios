@@ -2819,7 +2819,9 @@ ${ticketLogo ? `<img src="${ticketLogo}" class="logo" alt="" />` : ''}
               const motivo = falta.length
                 ? `Falta elegir para qué visión es ${paresMonoConAdd.length > 1 || numPares > 1 ? `el par ${falta.join(' y ')}` : 'el monofocal'} (recuadro amarillo de arriba).`
                 : sobrepago ? 'Lo que se recibe es mayor al total.'
-                : modoPago === 'liquidar' && !pagoValido ? 'El pago no cubre el total: revisa el monto.'
+                : modoPago === 'liquidar' && !pagoValido
+                  ? (usaDolares && !tipoCambio ? 'No se pudo obtener el tipo de cambio: cobre en pesos o vuelva a intentar.' : 'El pago no cubre el total: revise el monto.')
+                : !sucCobro ? 'Elija abajo la sucursal donde se hace la venta.'
                 : ''
               return motivo ? <p className="mx-6 mb-3 px-4 py-2.5 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg">{motivo}</p> : null
             })()}
@@ -2834,7 +2836,7 @@ ${ticketLogo ? `<img src="${ticketLogo}" class="logo" alt="" />` : ''}
               </button>
               {confirmarSinAnticipo ? (
                 <div className="flex-1 bg-amber-50 border border-amber-300 rounded-md px-4 py-3 space-y-2">
-                  <p className="text-xs font-bold text-amber-800">⚠️ ¿Confirmar sin anticipo?</p>
+                  <p className="text-xs font-bold text-amber-800">¿Confirmar sin anticipo?</p>
                   <p className="text-xs text-amber-700">La venta quedará con saldo pendiente de <span className="font-bold">${total.toLocaleString('es-MX')}</span>. ¿El cliente no dejó ningún pago hoy?</p>
                   <div className="flex gap-2">
                     <button

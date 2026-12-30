@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.29.1 (30 dic 2026)
+- Nueva venta: si "Finalizar venta" no se puede pulsar, ahora siempre dice por qué (falta elegir la sucursal, falta el tipo de cambio o el pago no cubre el total).
+
 ## v2.29.0 (29 dic 2026)
 - Nómina y calendario de pagos: desde el 1 de enero de 2027 el sueldo diario nunca queda abajo del salario mínimo de la zona fronteriza ($462.91). Quien gana el mínimo sube solo; lo pagado en 2026 no cambia.
 - Nueva venta: las existencias de armazones se actualizan al buscar o abrir el Catálogo; un traspaso recién recibido aparece sin recargar la página.
