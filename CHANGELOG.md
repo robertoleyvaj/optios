@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.29.2 (30 dic 2026)
+- Laboratorio: la fecha promesa toma el año correcto. Si se captura 02/01 en diciembre, se guarda como enero del año siguiente; el calendario ya no permite elegir fechas pasadas.
+
 ## v2.29.1 (30 dic 2026)
 - Nueva venta: si "Finalizar venta" no se puede pulsar, ahora siempre dice por qué (falta elegir la sucursal, falta el tipo de cambio o el pago no cubre el total).
 

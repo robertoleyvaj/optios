@@ -20,6 +20,7 @@ import { textoOjo } from '@/lib/graduacion'
 // ─────────────────────────────────────────
 import type { EstadoOrden, OrdenLab } from './tipos'
 import VistaTienda from './VistaTienda'
+import { corregirAnioPromesa } from '@/lib/fecha-promesa'
 import { PrintModal, rowToOrden, esUrgente, COLUMNAS_ORDEN_PUBLICAS } from './ImprimirOrden'
 
 type Tratamiento = 'ninguno' | 'tinte' | 'fotocromatico' | 'polarizado'
@@ -510,7 +511,7 @@ function VistaRepartidor({ ordenes, onUpdate }: {
                   ))}
                 </div>
                 <p className="text-sm text-zinc-500 mt-4 mb-2">¿Cuándo estará listo? <span className="text-zinc-300">(opcional)</span></p>
-                <input type="date" value={d.fechaPromesa} onChange={e => setD(x => ({ ...x, fechaPromesa: e.target.value }))}
+                <input type="date" min={hoy} value={d.fechaPromesa} onChange={e => setD(x => ({ ...x, fechaPromesa: e.target.value }))}
                   className="w-full h-12 px-3.5 rounded-xl border border-zinc-200 bg-white" />
               </>
             )}
@@ -542,7 +543,7 @@ function VistaRepartidor({ ordenes, onUpdate }: {
                         </>
                       )}
                       <p className="text-sm text-zinc-500 mt-4 mb-2">Fecha promesa</p>
-                      <input type="date" value={d.fechaPromesa} onChange={e => setD(x => ({ ...x, fechaPromesa: e.target.value }))}
+                      <input type="date" min={hoy} value={d.fechaPromesa} onChange={e => setD(x => ({ ...x, fechaPromesa: e.target.value }))}
                         className="w-full h-12 px-3.5 rounded-xl border border-zinc-200 bg-white" />
                     </>
                   )}
@@ -898,7 +899,7 @@ export default function LaboratorioPage() {
       color_tratamiento:   form.colorTratamiento,
       urgente:             form.urgente,
       fecha_ingreso:       form.fechaIngreso,
-      fecha_promesa:       form.fechaPromesa,
+      fecha_promesa:       corregirAnioPromesa(form.fechaPromesa, form.fechaIngreso),
       estado:              'recibido',
       costo_lab:           form.costoLab,
       precio_cliente:      form.precioCliente,
@@ -1033,6 +1034,12 @@ export default function LaboratorioPage() {
   if (esRepartidor) {
     return <VistaRepartidor ordenes={ordenes} onUpdate={(id, changes, nota) => {
       const orden = ordenes.find(o => o.id === id)
+      // Fecha promesa con el año correcto (02/01 capturado en diciembre = enero del año siguiente)
+      if (changes.fechaPromesa) {
+        const ref = changes.fechaEnvioLab || orden?.fechaEnvioLab || new Date().toLocaleDateString('en-CA', { timeZone: 'America/Tijuana' })
+        changes = { ...changes, fechaPromesa: corregirAnioPromesa(changes.fechaPromesa, ref) }
+        if (nota?.texto) nota = { ...nota, texto: nota.texto.replace(/Nueva fecha promesa: \d{4}-\d{2}-\d{2}/, `Nueva fecha promesa: ${changes.fechaPromesa}`) }
+      }
       if (orden?.supabaseId) {
         updateEnSupabase(orden.supabaseId, changes)
         if (nota) logHistorial(orden.supabaseId, {
