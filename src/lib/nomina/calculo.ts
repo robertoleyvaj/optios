@@ -6,6 +6,8 @@
 //  · Trabajar el descanso o un festivo: salario doble además del día (arts. 73 y 75).
 //  · Horas extra (solo si tú las incluyes): al doble hasta el tope semanal, el resto al triple (arts. 67 y 68).
 
+import { salarioMinimo } from '@/lib/asistencia/reglas'
+
 export type DiaAsis = { fecha: string; estado: string; incidencia: string | null; avisos: string[] }
 export type FilaAsis = {
   id: string; nombre: string; apodo: string | null; sueldo_diario: number; dias_semana: number
@@ -19,7 +21,9 @@ const r2 = (n: number) => Math.round(n * 100) / 100
 const esDomingo = (f: string) => new Date(f + 'T12:00:00Z').getUTCDay() === 0
 
 export function calcularNomina(f: FilaAsis, opts: { incluirExtra: boolean; ajustes: Ajuste[] }) {
-  const SD = f.sueldo_diario
+  // Desde 2027 el sueldo diario nunca queda abajo del salario mínimo de la zona fronteriza del año de la semana
+  const anioSemana = Number((f.dias[f.dias.length - 1]?.fecha ?? '').slice(0, 4)) || new Date().getFullYear()
+  const SD = anioSemana >= 2027 ? Math.max(f.sueldo_diario, salarioMinimo(anioSemana)) : f.sueldo_diario
   const prog = f.dias_semana || 6
   const trabajados = f.dias.filter(d => d.estado === 'trabajado')
   const trabEnDescanso = trabajados.filter(d => d.avisos.includes('Trabajó en su descanso')).length

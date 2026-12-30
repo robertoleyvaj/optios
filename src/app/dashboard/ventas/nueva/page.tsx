@@ -434,11 +434,18 @@ export default function NuevaVentaPage() {
   const [coloresPos, setColoresPos] = useState<ColorPos[]>([])
   const [posNuevo, setPosNuevo] = useState(false)
   const [pruebaPos, setPruebaPos] = useState(false)
-  useEffect(() => {
+  // Existencias por color: se cargan al abrir la página y se vuelven a pedir al buscar o abrir el Catálogo
+  // (máximo cada 20 s), para que un traspaso o una entrada recién hechos aparezcan sin recargar la página.
+  const ultimaCargaPos = React.useRef(0)
+  const cargarPos = React.useCallback((forzar = false) => {
+    const ahora = Date.now()
+    if (!forzar && ahora - ultimaCargaPos.current < 20_000) return
+    ultimaCargaPos.current = ahora
     fetch('/api/inv/pos', { cache: 'no-store' }).then(r => r.json())
       .then(j => { if (j.ok) { setPosNuevo(!!j.activo); setColoresPos(j.colores ?? []) } })
       .catch(() => {})
   }, [])
+  useEffect(() => { cargarPos(true) }, [cargarPos])
   const usarPosNuevo = posNuevo || pruebaPos
   const esSkuNuevo = (s: string) => /^VRL-1\d{3}-\d{2}$/i.test(s || '')
   const stockAqui = (c: ColorPos) => sucursal === 'Baja Visión' ? c.baja : sucursal === '5 de Mayo' ? c.mayo : c.plaza
@@ -2107,12 +2114,12 @@ ${ticketLogo ? `<img src="${ticketLogo}" class="logo" alt="" />` : ''}
           <input
             value={busquedaProducto}
             onChange={e => { setBusquedaProducto(e.target.value); setShowBuscadorProducto(true) }}
-            onFocus={() => setShowBuscadorProducto(true)}
+            onFocus={() => { setShowBuscadorProducto(true); cargarPos() }}
             placeholder={usarPosNuevo ? 'Armazón: número de etiqueta (1391 o 1391-3), modelo o marca · o busca micas y servicios…' : 'Buscar por código o descripción del producto...'}
             className="w-full pl-9 pr-4 py-2 text-sm bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30 placeholder:text-zinc-400"
           />
           </div>
-          <button type="button" onClick={() => { setShowCatalogo(true); setShowBuscadorProducto(false) }}
+          <button type="button" onClick={() => { setShowCatalogo(true); setShowBuscadorProducto(false); cargarPos() }}
             className="shrink-0 inline-flex items-center gap-1.5 px-3.5 text-sm font-semibold text-white bg-[#0B0E14] rounded-lg hover:bg-zinc-800">
             <LayoutGrid className="w-4 h-4" /> <span className="hidden sm:inline">Catálogo</span>
           </button>

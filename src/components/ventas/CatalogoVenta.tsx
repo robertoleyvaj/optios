@@ -3,6 +3,7 @@
 // Catálogo de consulta en Nueva venta: el vendedor revisa categorías, filtra,
 // ve la ficha técnica de cada producto y lo agrega a la venta desde aquí.
 import { useMemo, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { X, Search, ChevronLeft, Plus, Info } from 'lucide-react'
 
 export type TecLC = {
@@ -362,8 +363,10 @@ export default function CatalogoVenta({ productos, armazones, sucursal, esAdmin,
 
   const filtrosUI = Object.entries(opcionesFiltro).filter(([, ops]) => ops.length > 0)
 
-  return (
-    <div className="fixed inset-0 z-40 bg-black/40 flex items-stretch md:items-center justify-center md:p-6" onClick={onClose}>
+  // Se monta en <body> para quedar por encima del menú lateral y de cualquier contenedor de la página
+  if (typeof document === 'undefined') return null
+  return createPortal(
+    <div className="fixed inset-0 z-[70] bg-black/40 flex items-stretch md:items-center justify-center md:p-6" onClick={onClose}>
       <div className="bg-white w-full md:max-w-6xl md:h-[85vh] h-full md:rounded-2xl shadow-2xl flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
         {/* Encabezado */}
         <div className="flex items-center gap-3 px-4 md:px-5 py-3 border-b border-zinc-100">
@@ -455,5 +458,5 @@ export default function CatalogoVenta({ productos, armazones, sucursal, esAdmin,
         </div>
       </div>
     </div>
-  )
+  , document.body)
 }

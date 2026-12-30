@@ -1,3 +1,4 @@
+import { salarioMinimo, SALARIO_MINIMO_ZLFN } from '@/lib/asistencia/reglas'
 // Calendario de pagos — motor de vencimientos (funciones puras, sin base de datos).
 // Regla clave: la fecha programada de un pago NUNCA cambia por la fecha real en que se pagó.
 // Fechas siempre como 'YYYY-MM-DD' y aritmética en UTC para no brincar días por la zona horaria.
@@ -267,27 +268,47 @@ export type Empleado = {
   dia_descanso: string | null; dia_pago: string | null; adicional_semanal: number | null; adicional_concepto: string | null; activo?: boolean | null
 }
 
+// Sueldo diario que se paga: nunca menos que el salario mínimo de la zona fronteriza del año.
+// El aumento se aplica a partir del 1 de enero de cada año (2027 en adelante); lo ya pagado no cambia.
+const PRIMER_ANIO_TOPE = 2027
+function sueldoConMinimo(sd: number, anio: number) {
+  return anio >= PRIMER_ANIO_TOPE ? Math.max(sd, salarioMinimo(anio)) : sd
+}
+
 export function pagoNomina(u: Empleado, inicio: string): Pago | null {
-  const sd = Number(u.sueldo_diario) || 0
+  const sdPerfil = Number(u.sueldo_diario) || 0
   const ds = DIAS_NOMBRE.indexOf((u.dia_pago || '').toLowerCase())
-  if (!sd || ds < 0 || u.activo === false) return null
+  if (!sdPerfil || ds < 0 || u.activo === false) return null
   const dias = Number(u.dias_semana) || 6
   const diasPagados = dias + (dias >= 6 ? 1 : 0)          // séptimo día pagado, igual que en Empleados
-  const sueldo = Math.round(sd * diasPagados * 100) / 100
-  const desglose: Linea[] = [{ concepto: `Sueldo (${diasPagados} días × $${sd.toFixed(2)})`, monto: sueldo }]
-  // Prima dominical (25 % del sueldo diario) solo si trabaja el domingo: su descanso es otro día fijo
   const desc = (u.dia_descanso || '').toLowerCase()
-  if (desc && desc !== 'domingo' && desc !== 'variable' && DIAS_NOMBRE.includes(desc))
-    desglose.push({ concepto: 'Prima dominical', monto: Math.round(sd * 0.25 * 100) / 100 })
+  const conDominical = !!desc && desc !== 'domingo' && desc !== 'variable' && DIAS_NOMBRE.includes(desc)
   const extra = Number(u.adicional_semanal) || 0
-  if (extra) desglose.push({ concepto: u.adicional_concepto || 'Adicional', monto: extra })
-  const total = Math.round(desglose.reduce((s, l) => s + l.monto, 0) * 100) / 100
+  const calcular = (sd: number) => {
+    const sueldo = Math.round(sd * diasPagados * 100) / 100
+    const desglose: Linea[] = [{ concepto: `Sueldo (${diasPagados} días × $${sd.toFixed(2)})`, monto: sueldo }]
+    // Prima dominical (25 % del sueldo diario) solo si trabaja el domingo: su descanso es otro día fijo
+    if (conDominical) desglose.push({ concepto: 'Prima dominical', monto: Math.round(sd * 0.25 * 100) / 100 })
+    if (extra) desglose.push({ concepto: u.adicional_concepto || 'Adicional', monto: extra })
+    return { desglose, total: Math.round(desglose.reduce((s, l) => s + l.monto, 0) * 100) / 100 }
+  }
+  const base = calcular(sdPerfil)
+  // Cambios de monto por salario mínimo (1 de enero de cada año con tope publicado)
+  const historial: { desde: string; monto: number }[] = []
+  for (const anio of Object.keys(SALARIO_MINIMO_ZLFN).map(Number).sort()) {
+    const sd = sueldoConMinimo(sdPerfil, anio)
+    if (sd > sdPerfil) historial.push({ desde: `${anio}-01-01`, monto: calcular(sd).total })
+  }
+  const hoy = hoyTijuana()
+  const sdHoy = sueldoConMinimo(sdPerfil, Number(hoy.slice(0, 4)))
+  const vigente = sdHoy > sdPerfil ? calcular(sdHoy) : base
+  const notaMin = historial.length ? ` · Ajustado al salario mínimo desde ${historial[0].desde.slice(0, 4)}` : ''
   const corto = (u.apodo || '').trim() || u.nombre.split(' ').slice(0, 1).join(' ')
   return {
     id: `nomina:${u.id}`, ambito: 'optica', nombre: `Nómina ${corto}`, categoria: 'nomina', sucursal: !u.sucursal || u.sucursal === 'Todas' ? 'General' : u.sucursal,
-    tipo_monto: 'calculado', monto: total, moneda: 'MXN', frecuencia: 'semanal', cada_n: 1, dia_mes: null, dia_semana: ds, mes: null,
+    tipo_monto: 'calculado', monto: base.total, moneda: 'MXN', frecuencia: 'semanal', cada_n: 1, dia_mes: null, dia_semana: ds, mes: null,
     dia_meta: null, fecha_inicio: inicio, fecha_fin: null, obligatorio: true, prioridad: 1, activo: true, auto_origen: null,
-    historial_monto: [], desglose, notas: 'Sale del perfil del empleado', origen: 'nomina',
+    historial_monto: historial, desglose: vigente.desglose, notas: 'Sale del perfil del empleado' + notaMin, origen: 'nomina',
   }
 }
 

@@ -2,6 +2,13 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.29.0 (29 dic 2026)
+- Nómina y calendario de pagos: desde el 1 de enero de 2027 el sueldo diario nunca queda abajo del salario mínimo de la zona fronteriza ($462.91). Quien gana el mínimo sube solo; lo pagado en 2026 no cambia.
+- Nueva venta: las existencias de armazones se actualizan al buscar o abrir el Catálogo; un traspaso recién recibido aparece sin recargar la página.
+
+## v2.28.1 (29 dic 2026)
+- Catálogo de Nueva venta: la ventana ya no queda cortada detrás del menú lateral.
+
 ## v2.28.0 (29 dic 2026)
 - Nueva venta: botón "Catálogo" junto al buscador. Categorías (lentes de contacto primero, armazones al final), filtros en listas desplegables y ficha de cada producto con "Agregar a la venta".
 - Lentes de contacto: ficha técnica del fabricante (material, Dk/t, agua, curva base, diámetro, rangos de esfera, cilindro y adición). Ultra muestra sus existencias.
