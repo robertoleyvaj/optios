@@ -979,6 +979,21 @@ function ExpedientesContent() {
     )
   }
 
+  // Llegada desde Ventas con ?garantia=<id de venta>: abre la garantía de esa compra una sola vez
+  const garantiaPedida = searchParams.get('garantia')
+  const garantiaAbierta = React.useRef(false)
+  useEffect(() => {
+    if (!garantiaPedida || garantiaAbierta.current || !seleccionado?.ventas.length) return
+    const v = seleccionado.ventas.find(x => String(x.id) === garantiaPedida)
+    if (!v) return
+    garantiaAbierta.current = true
+    const t = setTimeout(() => {
+      if (ventasConGarantia(seleccionado).some(g => g.id === v.id)) iniciarGarantia(v)
+      else alert(`La venta ${v.folio} está fuera del plazo de garantía (${DIAS_GARANTIA} días).`)
+    }, 0)
+    return () => clearTimeout(t)
+  })
+
   const iniciarGarantia = (venta: HistorialVenta) => {
     // Clasificar productos de la venta
     const esMica = (n: string) => ['mica', 'monofocal', 'progres', 'bifocal', 'transitions', 'rebisel'].some(k => n.toLowerCase().includes(k))
@@ -1686,6 +1701,12 @@ function ExpedientesContent() {
                             ${v.total.toLocaleString('es-MX')}
                           </span>
                         </button>
+                        {ventasConGarantia(seleccionado).some(g => g.id === v.id) && (
+                          <button onClick={() => iniciarGarantia(v)} title="Garantía de esta compra"
+                            className="p-1 rounded text-sky-600 hover:bg-sky-50 transition-colors flex-shrink-0">
+                            <Shield className="w-3 h-3" />
+                          </button>
+                        )}
                         {esAdmin && v.origen !== 'optiksoft' && (
                           <button
                             onClick={() => setFichaVenta(v)}
@@ -2014,11 +2035,9 @@ function ExpedientesContent() {
                       <span className="text-[10px] text-zinc-400 leading-tight">Diferente tipo de mica, quitar/agregar filtro, cambiar armazón, ajustar altura, etc.</span>
                     </button>
                     <button onClick={() => {
-                      setGarantiaTipo('graduacion')
-                      // Abrir modal de receta para nuevo examen (con el tipo de lente y la adición que ya tenía)
-                      setFormReceta(recetaParaGarantia())
-                      setErroresReceta({})
-                      setModalReceta(true)
+                      // Cambio de graduación: página propia de 5 pasos hasta imprimir la orden
+                      setModalGarantia(false)
+                      router.push(`/dashboard/garantias/graduacion?venta=${garantiaVenta.id}&from=${encodeURIComponent(`/dashboard/expedientes?id=${seleccionado.id}`)}`)
                     }}
                       className="flex flex-col items-center gap-2 p-4 border border-zinc-200 rounded-lg hover:border-sky-300 hover:bg-sky-50/50 transition-colors text-center">
                       <div className="w-10 h-10 rounded-full bg-violet-50 flex items-center justify-center">

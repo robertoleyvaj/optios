@@ -2,6 +2,12 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.30.0 (30 dic 2026)
+- Garantía por cambio de graduación: página propia de 5 pasos (venta original, nueva graduación con la anterior a la vista, motivo, confirmar, imprimir). Guarda la receta en el expediente, crea la orden de laboratorio como garantía sin costo y termina en la hoja de laboratorio lista para imprimir.
+- Expedientes: cada compra con garantía vigente muestra su botón de garantía en "Últimas compras".
+- Ventas · Historial: botón "Garantía" en el detalle de la venta; abre el expediente con esa venta ya elegida.
+- Cambio de producto se sigue resolviendo en la ventana de garantía del expediente.
+
 ## v2.29.4 (30 dic 2026)
 - Garantía por cambio de graduación: el formulario de la nueva receta se abría detrás de la ventana de garantía. Ahora aparece al frente y, al guardarla, se continúa con la garantía.
 

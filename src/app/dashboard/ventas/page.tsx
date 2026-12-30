@@ -8,6 +8,7 @@ import {
   Plus, Search, Filter,
   CreditCard, Banknote, Building2, X, Printer,
   ChevronDown, Clock, CheckCircle2, AlertCircle, Pencil, Trash2, FlaskConical, FileDown,
+  Shield,
 } from 'lucide-react'
 import { SUCURSAL_CONFIG } from '@/lib/sucursales'
 import { registrarComisionTerminal } from '@/lib/comisiones'
@@ -377,6 +378,13 @@ export default function VentasPage() {
   const [abonoLoadingTC, setAbonoLoadingTC] = useState(false)
   const [sucAbono, uiSucAbono] = useSucursalCobro()   // dónde se registra el abono (el admin la elige)
   const [abonoRecibido, setAbonoRecibido] = useState('')   // efectivo que entregó el paciente (para el cambio)
+  // ── Garantía: se resuelve en el expediente del paciente, con esta venta ya elegida ──
+  const abrirGarantiaVenta = async (v: Venta) => {
+    const { data } = await createClient().from('ventas').select('paciente_id').eq('id', v.uuid).maybeSingle()
+    if (!data?.paciente_id) { alert('Esta venta no está ligada a un expediente. Abra el expediente del paciente para crear la garantía.'); return }
+    router.push(`/dashboard/expedientes?id=${data.paciente_id}&garantia=${v.uuid}`)
+  }
+
   // ── Modificar venta (solo admin) ──
   const [modificar, setModificar]     = useState(false)
   const [itemsMod, setItemsMod]       = useState<ItemVenta[]>([])
@@ -1449,6 +1457,12 @@ export default function VentasPage() {
                     className="w-full flex items-center justify-center gap-2 py-2.5 border border-zinc-200 text-zinc-600 rounded text-sm font-semibold hover:bg-zinc-100 transition-colors disabled:opacity-50">
                     <FlaskConical className="w-4 h-4" /> {buscandoOrden ? 'Buscando…' : 'Hoja de laboratorio'}
                   </button>
+                  {!esCancelada(detalle) && (
+                    <button onClick={() => abrirGarantiaVenta(detalle)}
+                      className="col-span-2 w-full flex items-center justify-center gap-2 py-2.5 border border-zinc-200 text-sky-700 rounded text-sm font-semibold hover:bg-sky-50 transition-colors">
+                      <Shield className="w-4 h-4" /> Garantía
+                    </button>
+                  )}
                 </>
               )}
               <button onClick={() => descargarPDFDoc(detalle, ticketLogo, recetaMap[detalle.vendedor] || '')}

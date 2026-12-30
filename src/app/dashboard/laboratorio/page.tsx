@@ -1221,7 +1221,7 @@ export default function LaboratorioPage() {
                     ? 'bg-purple-600 border-purple-600 text-white'
                     : 'border-zinc-300 text-zinc-400 hover:border-purple-300 hover:text-purple-500'
                 }`}>
-                🔄 {form.esGarantia ? 'GARANTÍA · sin cobro al cliente' : 'Marcar como garantía'}
+                {form.esGarantia ? 'GARANTÍA · sin cobro al cliente' : 'Marcar como garantía'}
               </button>
               {form.esGarantia && (
                 <div>
