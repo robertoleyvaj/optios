@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.29.4 (30 dic 2026)
+- Garantía por cambio de graduación: el formulario de la nueva receta se abría detrás de la ventana de garantía. Ahora aparece al frente y, al guardarla, se continúa con la garantía.
+
 ## v2.29.3 (30 dic 2026)
 - Hoja del paciente: al imprimir o guardar en PDF ya no aparece la barra de menú del celular encima de la hoja.
 - Hoja del paciente: íconos de línea en lugar de emojis; el mensaje de WhatsApp del resumen tampoco lleva emojis.

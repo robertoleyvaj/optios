@@ -1821,7 +1821,8 @@ function ExpedientesContent() {
 
       {/* ── MODAL NUEVA RECETA ── */}
       {modalReceta && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        // z-[60]: queda por encima de "Crear garantía" cuando se registra la nueva graduación
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
           <div className="bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-5 border-b border-zinc-200">
               <div>
@@ -2101,11 +2102,11 @@ function ExpedientesContent() {
                   {!garantiaRecetaGuardada ? (
                     <div className="text-center py-6">
                       <Eye className="w-8 h-8 text-violet-400 mx-auto mb-2" />
-                      <p className="text-sm text-zinc-600 font-semibold">Primero registra la nueva receta</p>
-                      <p className="text-xs text-zinc-400 mt-1">El modal de nueva receta está abierto. Guarda el examen visual y regresa aquí.</p>
+                      <p className="text-sm text-zinc-600 font-semibold">Registre la nueva graduación</p>
+                      <p className="text-xs text-zinc-400 mt-1">Capture la receta del nuevo examen y guárdela; después continúe aquí con la garantía.</p>
                       <button onClick={() => { setFormReceta(recetaParaGarantia()); setErroresReceta({}); setModalReceta(true) }}
-                        className="mt-3 text-xs text-sky-600 font-semibold hover:underline">
-                        Abrir formulario de receta
+                        className="mt-4 px-4 py-2 bg-[#0B0E14] text-white rounded-lg text-sm font-semibold hover:bg-zinc-800">
+                        Capturar nueva receta
                       </button>
                     </div>
                   ) : (
