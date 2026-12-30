@@ -5,7 +5,7 @@
 // expediente y crea la orden de laboratorio como garantía, sin costo para el paciente.
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeft, Check, Printer, FileText, AlertCircle } from 'lucide-react'
+import { ArrowLeft, Check, Printer, AlertCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { hoyLocal } from '@/lib/fecha'
 import { getSucursalActual, getUsuarioLocal } from '@/lib/session'
@@ -14,7 +14,7 @@ import { PrintModal, rowToOrden, COLUMNAS_ORDEN_PUBLICAS } from '../../laborator
 import type { OrdenLab } from '../../laboratorio/tipos'
 
 const DIAS_GARANTIA = 60
-const PASOS = ['Venta original', 'Nueva graduación', 'Motivo', 'Confirmar', 'Imprimir']
+const PASOS = ['Venta original', 'Nueva graduación', 'Motivo', 'Crear orden', 'Imprimir']
 const MOTIVOS = ['No se adaptó a la graduación', 'La graduación cambió', 'Error al tomar la graduación', 'Otro']
 const TIPOS = ['Lejos', 'Cerca', 'Progresivo', 'Bifocal'] as const
 
@@ -353,8 +353,8 @@ function Contenido() {
           </>}
 
           {paso === 4 && <>
-            <h2 className="text-base font-semibold">Confirmar</h2>
-            <p className="text-[12.5px] text-zinc-500 mb-4">Al confirmar se guarda la receta nueva en el expediente y se crea la orden de laboratorio como garantía.</p>
+            <h2 className="text-base font-semibold">Crear orden de laboratorio</h2>
+            <p className="text-[12.5px] text-zinc-500 mb-4">Revise los datos. Al crear la orden se guarda la receta nueva en el expediente y la orden queda en Laboratorio como garantía.</p>
             <div className="grid md:grid-cols-2 gap-3">
               {caja('Receta nueva', <>
                 {kv('OD', textoOjo(rx.od_esfera, rx.od_cilindro, rx.od_eje))}
@@ -375,29 +375,25 @@ function Contenido() {
             </div>
           </>}
 
-          {paso === 5 && creada && <>
-            <div className="flex items-center gap-2.5 bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-xl px-4 py-3 text-[13px] font-semibold mb-4">
-              <Check className="w-4 h-4" /> Receta guardada y orden {creada.folio} creada como garantía.
+          {paso === 5 && creada && (
+            <div className="max-w-md mx-auto text-center py-6">
+              <div className="w-11 h-11 rounded-full bg-emerald-50 text-emerald-600 grid place-items-center mx-auto mb-3"><Check className="w-5 h-5" /></div>
+              <h2 className="text-base font-semibold text-zinc-900">Orden {creada.folio} creada</h2>
+              <p className="text-[13px] text-zinc-500 mt-1">
+                Garantía de {datos.paciente.nombre} · venta {datos.venta.folio}. La receta nueva ya está en su expediente.
+              </p>
+              <p className="text-[13px] text-zinc-700 font-medium mt-5">¿Desea imprimir la hoja de laboratorio ahora?</p>
+              <div className="flex flex-col sm:flex-row gap-2 justify-center mt-3">
+                <button onClick={() => setImprimir(true)} className="flex items-center justify-center gap-1.5 bg-[#0B0E14] text-white rounded-lg px-4 py-2.5 text-sm font-semibold hover:bg-zinc-800">
+                  <Printer className="w-4 h-4" /> Imprimir ahora
+                </button>
+                <button onClick={() => router.push(volverA)} className="border border-zinc-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-zinc-700 hover:bg-zinc-50">
+                  Imprimir después
+                </button>
+              </div>
+              <p className="text-[12px] text-zinc-400 mt-4">Si la imprime después, la encuentra en Laboratorio, en “Por enviar”.</p>
             </div>
-            <div className="border border-zinc-200 rounded-xl p-4">
-              <p className="text-sm font-semibold">Orden {creada.folio} <span className="ml-1.5 text-[10.5px] font-bold text-sky-700 bg-sky-50 rounded px-1.5 py-0.5">GARANTÍA</span></p>
-              <p className="text-[12px] text-zinc-500 mt-0.5 mb-3">{datos.paciente.nombre} · Venta {datos.venta.folio}</p>
-              {kv('OD', creada.od)}
-              {kv('OI', creada.oi)}
-              {kv('ADD', creada.add)}
-              {kv('DP', creada.dp)}
-              {kv('Mica', creada.tipoMica)}
-            </div>
-            <div className="flex flex-wrap gap-2 mt-4">
-              <button onClick={() => setImprimir(true)} className="flex items-center gap-1.5 bg-[#0B0E14] text-white rounded-lg px-4 py-2.5 text-sm font-semibold hover:bg-zinc-800">
-                <Printer className="w-4 h-4" /> Imprimir hoja de laboratorio
-              </button>
-              <button onClick={() => router.push(`/dashboard/expedientes/${datos.paciente.id}/hoja`)} className="flex items-center gap-1.5 border border-zinc-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-zinc-700 hover:bg-zinc-50">
-                <FileText className="w-4 h-4" /> Imprimir hoja del paciente
-              </button>
-              <button onClick={() => router.push(volverA)} className="border border-zinc-200 rounded-lg px-4 py-2.5 text-sm font-semibold text-zinc-700 hover:bg-zinc-50">Regresar</button>
-            </div>
-          </>}
+          )}
         </div>
 
         {paso < 5 && (
@@ -405,11 +401,10 @@ function Contenido() {
             {paso > 1 ? <button onClick={() => setPaso(p => p - 1)} className="border border-zinc-200 rounded-lg px-4 py-2 text-sm font-semibold text-zinc-700">Atrás</button> : <span />}
             <span className="text-xs text-zinc-400">Paso {paso} de 5</span>
             {paso === 4
-              ? <button onClick={confirmar} disabled={guardando} className="bg-[#0D9488] text-white rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50">{guardando ? 'Guardando…' : 'Confirmar garantía'}</button>
+              ? <button onClick={confirmar} disabled={guardando} className="bg-[#0D9488] text-white rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50">{guardando ? 'Creando…' : 'Crear orden de laboratorio'}</button>
               : <button onClick={siguiente} disabled={!puede(paso)} className="bg-[#0B0E14] text-white rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-35">Continuar</button>}
           </div>
         )}
-        {paso === 5 && <p className="px-5 py-3.5 border-t border-zinc-100 text-xs text-zinc-400">La orden ya aparece en Laboratorio, en “Por enviar”.</p>}
       </div>
 
       {imprimir && creada && <PrintModal orden={creada} onClose={() => setImprimir(false)} />}

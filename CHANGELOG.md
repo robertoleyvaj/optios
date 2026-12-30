@@ -2,6 +2,9 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.30.1 (30 dic 2026)
+- Garantía por cambio de graduación: el paso 4 es "Crear orden de laboratorio". Al crearla pregunta si se imprime ahora o después (queda en Laboratorio, en "Por enviar").
+
 ## v2.30.0 (30 dic 2026)
 - Garantía por cambio de graduación: página propia de 5 pasos (venta original, nueva graduación con la anterior a la vista, motivo, confirmar, imprimir). Guarda la receta en el expediente, crea la orden de laboratorio como garantía sin costo y termina en la hoja de laboratorio lista para imprimir.
 - Expedientes: cada compra con garantía vigente muestra su botón de garantía en "Últimas compras".
