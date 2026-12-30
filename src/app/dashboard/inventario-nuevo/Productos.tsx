@@ -19,7 +19,26 @@ type Prod = {
   paquete: { mica: string | null; tratamientos: string[]; armazon: boolean; sucursales?: string[] } | null
   padre: string | null; stock_baja: number | null; stock_mayo: number | null; stock_plaza: number | null; stock_bodega: number | null; stock_min: number | null
 }
-type LentePedido = { id: string; nombre: string; precio_publico: number; activo: boolean }
+type LentePedido = { id: string; nombre: string; precio_publico: number; activo: boolean } & Partial<Record<CampoTec, string | number | null>>
+
+// Ficha técnica de lentes de contacto (se muestra en el Catálogo de Nueva venta)
+type CampoTec = 'marca' | 'diseno' | 'reemplazo' | 'material' | 'agua_pct' | 'dkt' | 'curva_base' | 'diametro' |
+  'rango_esfera' | 'rango_cilindro' | 'rango_adicion' | 'presentacion' | 'notas_tecnicas'
+const CAMPOS_TEC: { k: CampoTec; label: string; ph?: string; ops?: [string, string][]; ancho?: boolean }[] = [
+  { k: 'marca', label: 'Marca', ph: 'Bausch + Lomb, Acuvue, Alcon…' },
+  { k: 'diseno', label: 'Diseño', ops: [['esferico', 'Esférico'], ['torico', 'Tórico'], ['multifocal', 'Multifocal'], ['color', 'Color'], ['control_miopia', 'Control de miopía']] },
+  { k: 'reemplazo', label: 'Reemplazo', ops: [['diario', 'Diario'], ['quincenal', 'Quincenal'], ['mensual', 'Mensual'], ['anual', 'Anual']] },
+  { k: 'material', label: 'Material', ph: 'Samfilcon A (silicona hidrogel)' },
+  { k: 'dkt', label: 'Oxígeno (Dk/t)', ph: '163' },
+  { k: 'agua_pct', label: 'Contenido de agua (%)', ph: '46' },
+  { k: 'curva_base', label: 'Curva base (mm)', ph: '8.5' },
+  { k: 'diametro', label: 'Diámetro (mm)', ph: '14.2' },
+  { k: 'rango_esfera', label: 'Esfera', ph: '+6.00 a -12.00' },
+  { k: 'rango_cilindro', label: 'Cilindro', ph: '-0.75 a -2.75' },
+  { k: 'rango_adicion', label: 'Adición', ph: 'Low / Mid / High' },
+  { k: 'presentacion', label: 'Presentación', ph: 'Caja con 6 lentes' },
+  { k: 'notas_tecnicas', label: 'Notas', ph: 'Información adicional para el vendedor', ancho: true },
+]
 export type Seccion = 'micas' | 'lc' | 'consumibles' | 'servicios'
 
 const UB = [
@@ -277,6 +296,9 @@ function Modal({ tipo, item, esAdmin, prods, onClose, onDone }: {
     pMica: p?.paquete?.mica ?? '', pTrat: p?.paquete?.tratamientos ?? [], pArm: p?.paquete?.armazon ?? true,
     pSucs: p?.paquete?.sucursales ?? [...SUCS_PAQ] as string[],
   })
+  const [tec, setTec] = useState<Record<CampoTec, string>>(() =>
+    Object.fromEntries(CAMPOS_TEC.map(c => [c.k, lp?.[c.k] != null ? String(lp[c.k]) : ''])) as Record<CampoTec, string>)
+  const conFicha = tipo === 'lc_pedido' || (tipo === 'lc' && f.forma === 'pedido')
   const [colores, setColores] = useState<Opcion[]>(p?.opciones ?? [])
   const [tieneColores, setTieneColores] = useState(!!p?.opciones?.length)
   const [extraMica, setExtraMica] = useState<[string, string][]>(Object.entries(p?.extra_mica ?? {}).map(([k, v]) => [k, String(v)]))
@@ -336,13 +358,13 @@ function Modal({ tipo, item, esAdmin, prods, onClose, onDone }: {
         !item && f.control ? { stock_baja: f.s[0], stock_mayo: f.s[1], stock_plaza: f.s[2], stock_bodega: f.s[3] } : {})
 
       if (item) {
-        const body = lp ? { id: lp.id, tabla: 'lc_pedido', nombre: f.nombre, precio: Number(f.precio) || 0 } : { id: p!.id, ...base }
+        const body = lp ? { id: lp.id, tabla: 'lc_pedido', nombre: f.nombre, precio: Number(f.precio) || 0, tec } : { id: p!.id, ...base }
         if (p?.grupo === 'mica') (body as Record<string, unknown>).nombre = `Mica ${f.vision} ${f.nombre}`.toUpperCase()
         await api('PATCH', body)
         onDone('Cambios guardados.')
       } else {
         const grupo = tipo === 'lc' ? (f.forma === 'stock' ? 'lc' : 'lc_pedido') : tipo
-        const j = await api('POST', { accion: 'crear', grupo, ...base })
+        const j = await api('POST', { accion: 'crear', grupo, ...base, ...(grupo === 'lc_pedido' ? { tec } : {}) })
         onDone(`Agregado${j.producto?.sku ? ` con SKU ${j.producto.sku}` : ''}.`)
       }
     } catch (e) { setErr((e as Error).message) }
@@ -399,6 +421,23 @@ function Modal({ tipo, item, esAdmin, prods, onClose, onDone }: {
             <label className={lbl}>{tipo === 'paquete' ? 'Precio del paquete' : 'Precio al público'}<input type="number" value={f.precio} onChange={e => set('precio', e.target.value)} className={inp} /></label>
             {esAdmin && tipo !== 'paquete' && tipo !== 'lc_pedido' && !(tipo === 'lc' && f.forma === 'pedido') &&
               <label className={lbl}>Costo (solo tú lo ves)<input type="number" value={f.costo} onChange={e => set('costo', e.target.value)} className={inp} placeholder="Lo que te cuesta" /></label>}
+
+            {conFicha && <>
+              <div className="col-span-2 pt-2 mt-1 border-t border-zinc-100">
+                <p className="text-sm font-semibold text-zinc-800">Ficha técnica</p>
+                <p className="text-[11px] text-zinc-400">Datos del fabricante. Se muestran al vendedor en el Catálogo de Nueva venta.</p>
+              </div>
+              {CAMPOS_TEC.map(c => (
+                <label key={c.k} className={lbl + (c.ancho ? ' col-span-2' : '')}>{c.label}
+                  {c.ops
+                    ? <select value={tec[c.k]} onChange={e => setTec(t => ({ ...t, [c.k]: e.target.value }))} className={inp}>
+                        <option value="">Sin especificar</option>
+                        {c.ops.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                      </select>
+                    : <input value={tec[c.k]} onChange={e => setTec(t => ({ ...t, [c.k]: e.target.value }))} placeholder={c.ph} className={inp} />}
+                </label>
+              ))}
+            </>}
 
             {tipo === 'servicio' && <label className="col-span-2 flex items-center gap-2 text-sm border border-zinc-200 rounded-lg px-3 py-2.5"><input type="checkbox" checked={f.lab} onChange={e => set('lab', e.target.checked)} /> Genera orden de laboratorio (ej. rebisel)</label>}
 

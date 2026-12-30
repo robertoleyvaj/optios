@@ -33,17 +33,19 @@ import {
   AlertCircle,
   Printer,
   Store,
+  LayoutGrid,
 } from 'lucide-react'
 import { SUCURSAL_CONFIG } from '@/lib/sucursales'
 import { cuponTicketHtml } from '@/lib/cupones'
 import { ticketVentaHtml } from '@/lib/ticket-venta'
 import { descuentoWebRenglon } from '@/lib/precio-web'
 import { textoOjo, graduacionLab, esParMonofocal, tieneAdicion, type UsoMonofocal } from '@/lib/graduacion'
+import CatalogoVenta, { type TecLC, type ArmazonCatalogo } from '@/components/ventas/CatalogoVenta'
 
 // --- Catálogo GON ---
 type CatItem = {
   id: number; nombre: string; categoria: string; precio: number; sku: string; stock: number
-  precioFinal?: number; labMica?: string; labTratamiento?: string
+  precioFinal?: number; labMica?: string; labTratamiento?: string; tec?: TecLC
 }
 
 // Catálogo fijo de respaldo. En runtime se fusiona con la tabla `productos`:
@@ -302,6 +304,7 @@ export default function NuevaVentaPage() {
   const [busquedaProducto, setBusquedaProducto] = useState('')
   const [showBuscadorProducto, setShowBuscadorProducto] = useState(false)
   const [showProductoLibre, setShowProductoLibre] = useState(false)
+  const [showCatalogo, setShowCatalogo] = useState(false)
   const [productoLibre, setProductoLibre] = useState({ descripcion: '', precio: '', cantidad: '1' })
   // Modal de selección de color para filtros (Fotocromático, Polarizado, Tinte)
   const [pendingFiltro, setPendingFiltro] = useState<CatItem | null>(null)
@@ -324,7 +327,7 @@ export default function NuevaVentaPage() {
   useEffect(() => {
     createClient()
       .from('productos_catalogo')
-      .select('nombre, precio_publico')
+      .select('*')
       .eq('activo', true)
       .order('nombre')
       .then(({ data }) => {
@@ -336,6 +339,13 @@ export default function NuevaVentaPage() {
             precio: p.precio_publico,
             sku: 'LC',
             stock: 999,
+            tec: {
+              marca: p.marca ?? null, diseno: p.diseno ?? null, reemplazo: p.reemplazo ?? null, material: p.material ?? null,
+              agua_pct: p.agua_pct != null ? Number(p.agua_pct) : null, dkt: p.dkt != null ? Number(p.dkt) : null,
+              curva_base: p.curva_base ?? null, diametro: p.diametro ?? null, rango_esfera: p.rango_esfera ?? null,
+              rango_cilindro: p.rango_cilindro ?? null, rango_adicion: p.rango_adicion ?? null,
+              presentacion: p.presentacion ?? null, notas_tecnicas: p.notas_tecnicas ?? null,
+            },
           })))
         }
       })
@@ -2091,8 +2101,9 @@ ${ticketLogo ? `<img src="${ticketLogo}" class="logo" alt="" />` : ''}
         </div>
 
         {/* Buscador de productos — fuera del overflow-x-auto para que el dropdown no se corte */}
-        <div className="px-4 md:px-6 py-2 relative border-b border-zinc-50">
-          <Search className="absolute left-7 md:left-9 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
+        <div className="px-4 md:px-6 py-2 relative border-b border-zinc-50 flex gap-2">
+          <div className="relative flex-1 min-w-0">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
           <input
             value={busquedaProducto}
             onChange={e => { setBusquedaProducto(e.target.value); setShowBuscadorProducto(true) }}
@@ -2100,6 +2111,11 @@ ${ticketLogo ? `<img src="${ticketLogo}" class="logo" alt="" />` : ''}
             placeholder={usarPosNuevo ? 'Armazón: número de etiqueta (1391 o 1391-3), modelo o marca · o busca micas y servicios…' : 'Buscar por código o descripción del producto...'}
             className="w-full pl-9 pr-4 py-2 text-sm bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30 placeholder:text-zinc-400"
           />
+          </div>
+          <button type="button" onClick={() => { setShowCatalogo(true); setShowBuscadorProducto(false) }}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3.5 text-sm font-semibold text-white bg-[#0B0E14] rounded-lg hover:bg-zinc-800">
+            <LayoutGrid className="w-4 h-4" /> <span className="hidden sm:inline">Catálogo</span>
+          </button>
           {showBuscadorProducto && busquedaProducto && (
             <div className="absolute top-full left-4 right-4 md:left-6 md:right-6 mt-1 bg-white border border-zinc-200 rounded-md shadow-xl z-20 divide-y divide-zinc-50 overflow-hidden max-h-64 overflow-y-auto">
               {armazonesNuevosFiltrados.map(c => {
@@ -2846,6 +2862,33 @@ ${ticketLogo ? `<img src="${ticketLogo}" class="logo" alt="" />` : ''}
             </div>
           </div>
         </div>
+      )}
+
+      {/* Catálogo de consulta */}
+      {showCatalogo && (
+        <CatalogoVenta
+          productos={[...catalogo.filter(p => p.categoria !== 'Armazones'), ...catalogoLC]}
+          armazones={usarPosNuevo
+            ? coloresPos.map((c): ArmazonCatalogo => ({ sku: c.sku, marca: c.marca, modelo: c.modelo, color: c.color, medidas: c.medidas, precio: c.precio, aqui: stockAqui(c), baja: c.baja, mayo: c.mayo, plaza: c.plaza, bodega: c.bodega }))
+            : catalogoArmz.map((a): ArmazonCatalogo => ({ sku: a.sku, marca: a.nombre.split(' ')[0] ?? '', modelo: a.nombre.split(' ').slice(1).join(' '), color: '', medidas: null, precio: a.precio, aqui: a.stock, baja: null, mayo: null, plaza: null, bodega: null }))}
+          sucursal={sucursal}
+          esAdmin={getUsuarioLocal()?.rol === 'administrador'}
+          receta={recetaPaciente}
+          gradsUltra={gradsUltra}
+          onClose={() => setShowCatalogo(false)}
+          onAgregar={p => {
+            setShowCatalogo(false)
+            if (p.sku === 'LC' && p.nombre.trim().toUpperCase() === 'ULTRA' && gradsUltra.length > 0) { setPendingUltra(true); return }
+            agregar(p)
+          }}
+          onAgregarArmazon={a => {
+            setShowCatalogo(false)
+            const c = coloresPos.find(x => x.sku === a.sku)
+            if (usarPosNuevo && c) { agregarColorPos(c); return }
+            const legacy = catalogoArmz.find(x => x.sku === a.sku)
+            if (legacy) agregarDirecto(legacy)
+          }}
+        />
       )}
 
       {/* Aviso: fotocromático sin mica */}

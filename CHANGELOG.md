@@ -2,6 +2,13 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.28.0 (29 dic 2026)
+- Nueva venta: botón "Catálogo" junto al buscador. Categorías (lentes de contacto primero, armazones al final), filtros en listas desplegables y ficha de cada producto con "Agregar a la venta".
+- Lentes de contacto: ficha técnica del fabricante (material, Dk/t, agua, curva base, diámetro, rangos de esfera, cilindro y adición). Ultra muestra sus existencias.
+- Micas: material e índice, guía de material por graduación y "Sugerida" según la receta del paciente.
+- Existencias: la vendedora ve su sucursal; el administrador ve el desglose por sucursal y bodega.
+- Inventario → Productos: los lentes sobre pedido tienen su ficha técnica editable.
+
 ## v2.27.1 (28 dic 2026)
 - Nueva venta: el teléfono del cliente lleva lada (MX +52 / EE.UU. +1); los números de 10 dígitos se guardan con su lada en la venta, el expediente y la orden de laboratorio.
 - Laboratorio: al elegir la lada de un teléfono que no la tenía (Llamar o WhatsApp), se guarda en la orden y en el expediente para no volver a preguntar.

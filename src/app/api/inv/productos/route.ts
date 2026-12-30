@@ -21,6 +21,17 @@ const CATEGORIA: Record<Grupo, string> = { mica: 'Micas', tratamiento: 'Filtros'
 const UBIC: Record<string, 'stock_baja' | 'stock_mayo' | 'stock_plaza' | 'stock_bodega'> = { baja: 'stock_baja', mayo: 'stock_mayo', plaza: 'stock_plaza', bodega: 'stock_bodega' }
 const limpia = (s: unknown) => String(s ?? '').trim().replace(/\s+/g, ' ')
 const num = (v: unknown) => Number(v ?? 0) || 0
+// Ficha técnica de lentes de contacto sobre pedido (productos_catalogo)
+const TEC_TEXTO = ['marca', 'diseno', 'reemplazo', 'material', 'curva_base', 'diametro', 'rango_esfera', 'rango_cilindro', 'rango_adicion', 'presentacion', 'notas_tecnicas']
+const TEC_NUM = ['agua_pct', 'dkt']
+const fichaTec = (t: unknown): Record<string, unknown> => {
+  if (!t || typeof t !== 'object') return {}
+  const o = t as Record<string, unknown>
+  const r: Record<string, unknown> = {}
+  for (const k of TEC_TEXTO) if (o[k] !== undefined) r[k] = limpia(o[k]) || null
+  for (const k of TEC_NUM) if (o[k] !== undefined) { const v = parseFloat(String(o[k]).replace(',', '.')); r[k] = isFinite(v) ? v : null }
+  return r
+}
 
 export async function GET() {
   const g = await requireRol(GESTION); if (!g.ok) return g.res
@@ -28,7 +39,7 @@ export async function GET() {
     const sb = createAdminClient()
     const [p, lc] = await Promise.all([
       sb.from('productos').select(CAMPOS).not('grupo', 'is', null).order('nombre').range(0, 4999),
-      sb.from('productos_catalogo').select('id, nombre, precio_publico, activo').eq('tipo', 'lentes_contacto').order('nombre'),
+      sb.from('productos_catalogo').select('id, nombre, precio_publico, activo, ' + [...TEC_TEXTO, ...TEC_NUM].join(', ')).eq('tipo', 'lentes_contacto').order('nombre'),
     ])
     if (p.error) return NextResponse.json({ ok: false, error: p.error.message }, { status: 500 })
     const admin = g.usuario.rol === 'administrador'
@@ -74,7 +85,7 @@ export async function POST(req: NextRequest) {
 
     if (grupo === 'lc_pedido') {
       const { data, error } = await sb.from('productos_catalogo')
-        .insert({ nombre: nombre.toUpperCase(), precio_publico: precio, tipo: 'lentes_contacto', activo: true }).select().single()
+        .insert({ nombre: nombre.toUpperCase(), precio_publico: precio, tipo: 'lentes_contacto', activo: true, ...fichaTec(b.tec) }).select().single()
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 })
       return NextResponse.json({ ok: true, lente: data })
     }
@@ -148,6 +159,7 @@ export async function PATCH(req: NextRequest) {
       if (c.nombre !== undefined) upd.nombre = limpia(c.nombre).toUpperCase()
       if (c.precio !== undefined) upd.precio_publico = num(c.precio)
       if (c.activo !== undefined) upd.activo = !!c.activo
+      Object.assign(upd, fichaTec(c.tec))
       const { data, error } = await sb.from('productos_catalogo').update(upd).eq('id', id).select().single()
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 })
       return NextResponse.json({ ok: true, lente: data })
