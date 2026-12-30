@@ -2,6 +2,10 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.29.3 (30 dic 2026)
+- Hoja del paciente: al imprimir o guardar en PDF ya no aparece la barra de menú del celular encima de la hoja.
+- Hoja del paciente: íconos de línea en lugar de emojis; el mensaje de WhatsApp del resumen tampoco lleva emojis.
+
 ## v2.29.2 (30 dic 2026)
 - Laboratorio: la fecha promesa toma el año correcto. Si se captura 02/01 en diciembre, se guarda como enero del año siguiente; el calendario ya no permite elegir fechas pasadas.
 

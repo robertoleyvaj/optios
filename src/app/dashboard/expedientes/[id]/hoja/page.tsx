@@ -7,7 +7,7 @@
 import React, { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { Printer, MessageCircle, ArrowLeft } from 'lucide-react'
+import { Printer, MessageCircle, ArrowLeft, Calendar, User, Phone, Mail, Briefcase, MapPin, Microscope, Lightbulb, Bell, Clock } from 'lucide-react'
 import { SUCURSAL_CONFIG } from '@/lib/sucursales'
 
 type Receta = {
@@ -188,7 +188,7 @@ export default function HojaPage() {
   const compartirWhatsApp = () => {
     if (!paciente || !receta) return
     const diags = (consulta?.diagnosticos ?? []).join(', ') || receta.diagnostico
-    const texto = `*Resumen de tu consulta — Grupo Óptico del Noroeste*\n\n👤 ${paciente.nombre} ${paciente.apellido}\n📅 ${formatFecha(receta.fecha)}\n\n*Diagnóstico:* ${diags}\n\n*Prescripción (${receta.tipo}):*\nOD: ${receta.od_esfera} / ${receta.od_cilindro} / ${receta.od_eje}°${receta.od_add ? ` ADD ${receta.od_add}` : ''}\nOI: ${receta.oi_esfera} / ${receta.oi_cilindro} / ${receta.oi_eje}°${receta.oi_add ? ` ADD ${receta.oi_add}` : ''}${receta.dp_od ? (receta.dp_oi ? `\nD.P.: ${receta.dp_od} mm / ${receta.dp_oi} mm` : `\nD.P.: ${receta.dp_od} mm`) : ''}\n\n_Atendido por ${nombreCorto(consulta?.atendido_por || receta.optometrista)} — Grupo Óptico del Noroeste_`
+    const texto = `*Resumen de tu consulta — Grupo Óptico del Noroeste*\n\n${paciente.nombre} ${paciente.apellido}\n${formatFecha(receta.fecha)}\n\n*Diagnóstico:* ${diags}\n\n*Prescripción (${receta.tipo}):*\nOD: ${receta.od_esfera} / ${receta.od_cilindro} / ${receta.od_eje}°${receta.od_add ? ` ADD ${receta.od_add}` : ''}\nOI: ${receta.oi_esfera} / ${receta.oi_cilindro} / ${receta.oi_eje}°${receta.oi_add ? ` ADD ${receta.oi_add}` : ''}${receta.dp_od ? (receta.dp_oi ? `\nD.P.: ${receta.dp_od} mm / ${receta.dp_oi} mm` : `\nD.P.: ${receta.dp_od} mm`) : ''}\n\n_Atendido por ${nombreCorto(consulta?.atendido_por || receta.optometrista)} — Grupo Óptico del Noroeste_`
     const wa = paciente.whatsapp?.replace(/\D/g, '') || paciente.telefono?.replace(/\D/g, '')
     window.open(`https://wa.me/${wa ? wa : ''}?text=${encodeURIComponent(texto)}`, '_blank')
   }
@@ -260,13 +260,13 @@ export default function HojaPage() {
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 20, fontWeight: 800, color: '#0B0E14', marginBottom: 8 }}>{paciente.nombre} {paciente.apellido}</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px 24px', fontSize: 12 }}>
-              {paciente.fecha_nacimiento && <InfoItem icon="📅" label={`${paciente.fecha_nacimiento.split('-').reverse().join('/')} · ${edad} años`} />}
-              {paciente.sexo && <InfoItem icon="⚥" label={paciente.sexo} />}
-              {paciente.telefono && <InfoItem icon="📞" label={paciente.telefono} />}
-              {paciente.whatsapp && <InfoItem icon="💬" label={paciente.whatsapp} />}
-              {paciente.email && <InfoItem icon="✉️" label={paciente.email} />}
-              {paciente.ocupacion && <InfoItem icon="💼" label={paciente.ocupacion} />}
-              {paciente.direccion && <InfoItem icon="📍" label={paciente.direccion} />}
+              {paciente.fecha_nacimiento && <InfoItem icon={<Calendar size={13} strokeWidth={1.8} />} label={`${paciente.fecha_nacimiento.split('-').reverse().join('/')} · ${edad} años`} />}
+              {paciente.sexo && <InfoItem icon={<User size={13} strokeWidth={1.8} />} label={paciente.sexo} />}
+              {paciente.telefono && <InfoItem icon={<Phone size={13} strokeWidth={1.8} />} label={paciente.telefono} />}
+              {paciente.whatsapp && <InfoItem icon={<MessageCircle size={13} strokeWidth={1.8} />} label={paciente.whatsapp} />}
+              {paciente.email && <InfoItem icon={<Mail size={13} strokeWidth={1.8} />} label={paciente.email} />}
+              {paciente.ocupacion && <InfoItem icon={<Briefcase size={13} strokeWidth={1.8} />} label={paciente.ocupacion} />}
+              {paciente.direccion && <InfoItem icon={<MapPin size={13} strokeWidth={1.8} />} label={paciente.direccion} />}
             </div>
           </div>
         </div>
@@ -321,7 +321,7 @@ export default function HojaPage() {
         {/* 3 columnas */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16, marginBottom: 20 }}>
           <div style={{ background: 'white', borderRadius: 16, padding: '18px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.07)' }}>
-            <ColHeader icon="🔬" label="Diagnóstico" color="#0D9488" />
+            <ColHeader icon={<Microscope size={15} strokeWidth={1.8} color="#0D9488" />} label="Diagnóstico" color="#0D9488" />
             <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
               {dxPorOjo.length > 0 ? dxPorOjo.map((d, i) => (
                 <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
@@ -350,7 +350,7 @@ export default function HojaPage() {
             </div>
           </div>
           <div style={{ background: 'white', borderRadius: 16, padding: '18px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.07)' }}>
-            <ColHeader icon="💡" label="Recomendaciones" color="#2563EB" />
+            <ColHeader icon={<Lightbulb size={15} strokeWidth={1.8} color="#2563EB" />} label="Recomendaciones" color="#2563EB" />
             <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
               {recs.length > 0 ? recs.map((r, i) => (
                 <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
@@ -365,7 +365,7 @@ export default function HojaPage() {
             </div>
           </div>
           <div style={{ background: 'white', borderRadius: 16, padding: '18px 20px', boxShadow: '0 1px 4px rgba(0,0,0,0.07)' }}>
-            <ColHeader icon="🔔" label="Notas importantes" color="#F43F5E" />
+            <ColHeader icon={<Bell size={15} strokeWidth={1.8} color="#F43F5E" />} label="Notas importantes" color="#F43F5E" />
             <div style={{ marginTop: 14 }}>
               <div style={{ fontSize: 28, color: '#FCA5A5', lineHeight: 1, marginBottom: 4 }}>"</div>
               <p style={{ fontSize: 11, color: '#334155', lineHeight: 1.6, marginBottom: 14 }}>El uso constante de lentes con la prescripción adecuada mejorará tu visión y reducirá la fatiga ocular.</p>
@@ -379,12 +379,12 @@ export default function HojaPage() {
           <div style={{ flex: 1, fontSize: 11, lineHeight: 1.8 }}>
             <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}>¿Tienes dudas o necesitas agendar tu próxima cita?</div>
             <div style={{ fontWeight: 500 }}>{sucNombre}</div>
-            {sucCfg?.direccion && <div>📍 {sucCfg.direccion}</div>}
+            {sucCfg?.direccion && <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}><MapPin size={11} /> {sucCfg.direccion}</div>}
             <div>
-              {sucCfg?.telefono && <span>📞 {sucCfg.telefono}</span>}
-              {sucCfg?.whatsapp && <span>{'   '}💬 WhatsApp {sucCfg.whatsapp}</span>}
+              {sucCfg?.telefono && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Phone size={11} /> {sucCfg.telefono}</span>}
+              {sucCfg?.whatsapp && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginLeft: 12 }}><MessageCircle size={11} /> WhatsApp {sucCfg.whatsapp}</span>}
             </div>
-            {sucCfg?.horario && <div style={{ opacity: 0.85 }}>🕐 {sucCfg.horario}{sucCfg.web ? `  ·  ${sucCfg.web}` : ''}</div>}
+            {sucCfg?.horario && <div style={{ opacity: 0.85, display: 'flex', alignItems: 'center', gap: 5 }}><Clock size={11} /> {sucCfg.horario}{sucCfg.web ? `  ·  ${sucCfg.web}` : ''}</div>}
           </div>
           <div style={{ textAlign: 'right', fontStyle: 'italic', opacity: 0.9 }}>
             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.5" style={{ marginBottom: 4 }}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -412,14 +412,14 @@ export default function HojaPage() {
   )
 }
 
-function InfoItem({ icon, label }: { icon: string; label: string }) {
-  return <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#334155' }}><span style={{ fontSize: 13 }}>{icon}</span><span style={{ fontSize: 12 }}>{label}</span></div>
+function InfoItem({ icon, label }: { icon: React.ReactNode; label: string }) {
+  return <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#334155' }}><span style={{ display: 'flex', color: '#64748B' }}>{icon}</span><span style={{ fontSize: 12 }}>{label}</span></div>
 }
 function DPBox({ label, value, big }: { label: string; value: string; big?: boolean }) {
   return <div style={{ background: 'white', padding: '10px 14px' }}><div style={{ fontSize: 10, color: '#64748B' }}>{label}</div><div style={{ fontSize: big ? 15 : 14, fontWeight: 700, color: '#0B0E14' }}>{value}</div></div>
 }
-function ColHeader({ icon, label, color }: { icon: string; label: string; color: string }) {
-  return <div style={{ display: 'flex', alignItems: 'center', gap: 6, paddingBottom: 10, borderBottom: `2px solid ${color}22` }}><span style={{ fontSize: 15 }}>{icon}</span><span style={{ fontSize: 12, fontWeight: 800, color, textTransform: 'uppercase', letterSpacing: 0.8 }}>{label}</span></div>
+function ColHeader({ icon, label, color }: { icon: React.ReactNode; label: string; color: string }) {
+  return <div style={{ display: 'flex', alignItems: 'center', gap: 6, paddingBottom: 10, borderBottom: `2px solid ${color}22` }}><span style={{ display: 'flex' }}>{icon}</span><span style={{ fontSize: 12, fontWeight: 800, color, textTransform: 'uppercase', letterSpacing: 0.8 }}>{label}</span></div>
 }
 function RecItem({ icon, texto }: { icon: React.ReactNode; texto: string }) {
   return <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}><div style={{ flexShrink: 0, marginTop: 1 }}>{icon}</div><p style={{ fontSize: 11, color: '#334155', lineHeight: 1.5 }}>{texto}</p></div>

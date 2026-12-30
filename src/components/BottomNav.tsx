@@ -63,7 +63,7 @@ export default function BottomNav({ onMas, menuAbierto }: { onMas: () => void; m
 
   return (
     <nav
-      className={`lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-zinc-200 transition-transform duration-200 ${escribiendo ? 'translate-y-full' : ''}`}
+      className={`lg:hidden print:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-zinc-200 transition-transform duration-200 ${escribiendo ? 'translate-y-full' : ''}`}
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       aria-label="Navegación principal"
     >
