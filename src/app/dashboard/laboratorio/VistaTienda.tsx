@@ -5,7 +5,7 @@
 // Listos se separa en Sin contactar / Visita programada / En espera.
 // Al picar una orden se abre su resumen (a la derecha; en celular, desde abajo).
 // ─────────────────────────────────────────────────────────────
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   FlaskConical, Truck, CheckCircle2, Eye, AlertTriangle, Phone, PhoneOff, MessageCircle,
   CalendarDays, StickyNote, Clock, X, Package, Plus, Search, Send, Bell, Printer, Check, Archive, Copy,
@@ -760,13 +760,36 @@ function ModalEntrega({ o, rol, ventaId, folioVenta, onCerrar, onAbono, onEntreg
   const sugerida = (() => { let f = sumarDias(hoyLocal(), 30); if (aFecha(f).getUTCDay() === 0) f = sumarDias(f, 1); return f })()
   const [agendar, setAgendar] = useState(true)
   const [fechaSeg, setFechaSeg] = useState(sugerida)
-  const [horaSeg, setHoraSeg] = useState('11:00')
+  const [horaSeg, setHoraSegRaw] = useState('11:00')
   const [errSeg, setErrSeg] = useState('')
+  const [ocupadas, setOcupadas] = useState<{ hora: string; duracion: number }[]>([])
+  const horaManual = useRef(false)
+  const setHoraSeg = (h: string) => { horaManual.current = true; setHoraSegRaw(h) }
+  // Citas de ese día en la sucursal: la hora propuesta es el primer espacio libre (desde las 11:00)
+  useEffect(() => {
+    if (!agendar || !fechaSeg) return
+    let vivo = true
+    citasDelDia(fechaSeg, o.sucursal).then(cs => {
+      if (!vivo) return
+      setOcupadas(cs)
+      if (!horaManual.current) setHoraSegRaw(primeraHoraLibre(cs))
+    })
+    return () => { vivo = false }
+  }, [agendar, fechaSeg, o.sucursal])
+  const choca = agendar && seEmpalma(horaSeg, ocupadas)
   const entregar = async () => {
     if (guardando) return
     setErrSeg('')
     if (agendar) {
       setGuardando(true)
+      // Se vuelve a revisar al guardar, por si alguien agendó en ese momento
+      const cs = await citasDelDia(fechaSeg, o.sucursal)
+      if (seEmpalma(horaSeg, cs)) {
+        const libre = primeraHoraLibre(cs, horaSeg)
+        setOcupadas(cs); setHoraSegRaw(libre); setGuardando(false)
+        setErrSeg(`Ya hay una cita a las ${horaSeg} en ${o.sucursal}. Se propuso las ${libre}; revise y vuelva a confirmar.`)
+        return
+      }
       const { error } = await createClient().from('citas').insert({
         paciente_id: o.pacienteId || null, paciente_nombre: o.paciente, paciente_telefono: o.telefono || null,
         tipo: 'Revisión', seguimiento: 1, fecha: fechaSeg, hora: horaSeg, duracion: 30,
@@ -840,7 +863,7 @@ function ModalEntrega({ o, rol, ventaId, folioVenta, onCerrar, onAbono, onEntreg
       : falta ? <p className="text-[12.5px] rounded-xl px-3.5 py-2.5 bg-amber-50 border border-amber-200 text-amber-800">Falta registrar el costo del laboratorio antes de entregar.</p>
       : sinVenta ? <>
           <p className="text-[12.5px] rounded-xl px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 text-zinc-600">Esta orden no está ligada a una venta.</p>
-          <SeguimientoEntrega agendar={agendar} setAgendar={setAgendar} fecha={fechaSeg} setFecha={setFechaSeg} hora={horaSeg} setHora={setHoraSeg} err={errSeg} />
+          <SeguimientoEntrega agendar={agendar} setAgendar={setAgendar} fecha={fechaSeg} setFecha={f => { horaManual.current = false; setFechaSeg(f) }} hora={horaSeg} setHora={setHoraSeg} err={errSeg} choca={choca} citasDia={ocupadas.length} />
         </>
       : !venta ? <p className="text-[12.5px] rounded-xl px-3.5 py-2.5 bg-red-50 border border-red-200 text-red-700">No se encontró la venta {folioVenta}. Revísela en Ventas antes de entregar.</p>
       : saldo > 0 ? (
@@ -877,15 +900,36 @@ function ModalEntrega({ o, rol, ventaId, folioVenta, onCerrar, onAbono, onEntreg
       ) : (
         <>
           <p className="text-[12.5px] rounded-xl px-3.5 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2"><Check className="w-4 h-4" />Venta liquidada. Puede entregar.</p>
-          <SeguimientoEntrega agendar={agendar} setAgendar={setAgendar} fecha={fechaSeg} setFecha={setFechaSeg} hora={horaSeg} setHora={setHoraSeg} err={errSeg} />
+          <SeguimientoEntrega agendar={agendar} setAgendar={setAgendar} fecha={fechaSeg} setFecha={f => { horaManual.current = false; setFechaSeg(f) }} hora={horaSeg} setHora={setHoraSeg} err={errSeg} choca={choca} citasDia={ocupadas.length} />
         </>
       )}
     </Hoja>
   )
 }
 
-function SeguimientoEntrega({ agendar, setAgendar, fecha, setFecha, hora, setHora, err }: {
+// ── Citas del día y primer espacio libre (bloques de 30 min, 10:00 a 18:30) ──
+async function citasDelDia(fecha: string, sucursal: string) {
+  const { data } = await createClient().from('citas').select('hora, duracion, estado')
+    .eq('fecha', fecha).eq('sucursal', sucursal).neq('estado', 'cancelada')
+  return (data ?? []).map(c => ({ hora: String(c.hora ?? '').slice(0, 5), duracion: Number(c.duracion) || 30 }))
+}
+const aMin = (h: string) => { const [a, b] = h.split(':').map(Number); return (a || 0) * 60 + (b || 0) }
+const aHora = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+function seEmpalma(hora: string, citas: { hora: string; duracion: number }[], dur = 30) {
+  const ini = aMin(hora), fin = ini + dur
+  return citas.some(c => { const ci = aMin(c.hora), cf = ci + c.duracion; return ini < cf && ci < fin })
+}
+function primeraHoraLibre(citas: { hora: string; duracion: number }[], desde = '11:00') {
+  const orden: number[] = []
+  for (let m = aMin(desde); m <= aMin('18:30'); m += 30) orden.push(m)
+  for (let m = aMin('10:00'); m < aMin(desde); m += 30) orden.push(m)
+  const libre = orden.find(m => !seEmpalma(aHora(m), citas))
+  return libre != null ? aHora(libre) : desde
+}
+
+function SeguimientoEntrega({ agendar, setAgendar, fecha, setFecha, hora, setHora, err, choca, citasDia }: {
   agendar: boolean; setAgendar: (v: boolean) => void; fecha: string; setFecha: (v: string) => void; hora: string; setHora: (v: string) => void; err: string
+  choca: boolean; citasDia: number
 }) {
   return (
     <div className="rounded-xl border border-zinc-200 px-3.5 py-3">
@@ -899,7 +943,10 @@ function SeguimientoEntrega({ agendar, setAgendar, fecha, setFecha, hora, setHor
           <input type="time" value={hora} step={900} onChange={e => setHora(e.target.value)} className="border border-zinc-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-teal-600" />
         </div>
       )}
-      <p className="text-[11.5px] text-zinc-500 mt-1.5">{agendar ? 'Queda en la Agenda y en Seguimiento para confirmarla.' : 'No se agendará la revisión.'}</p>
+      {agendar && choca && <p className="text-[12px] text-amber-700 mt-1.5">Ya hay una cita a esa hora en esta sucursal. Elija otra hora.</p>}
+      <p className="text-[11.5px] text-zinc-500 mt-1.5">
+        {agendar ? `Queda en la Agenda y en Seguimiento para confirmarla.${citasDia ? ` Ese día hay ${citasDia} cita${citasDia > 1 ? 's' : ''} en la sucursal; se propone la primera hora libre.` : ''}` : 'No se agendará la revisión.'}
+      </p>
       {err && <p className="text-[12px] text-red-600 mt-1">{err}</p>}
     </div>
   )

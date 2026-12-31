@@ -2,6 +2,12 @@
 
 Formato mayor.menor.corrección. El código junto a la versión (ej. `· a19bc32`) es el deploy de Vercel.
 
+## v2.30.3 (31 dic 2026)
+- Laboratorio · Entregar: la revisión de adaptación ya no se agenda siempre a las 11:00. Propone la primera hora libre de ese día en la sucursal, avisa si la hora elegida ya está ocupada y lo vuelve a revisar al guardar.
+
+## v2.30.2 (30 dic 2026)
+- Garantía por cambio de graduación: si la venta ya tiene una garantía abierta, lo avisa con su folio y pide confirmar antes de crear otra.
+
 ## v2.30.1 (30 dic 2026)
 - Garantía por cambio de graduación: el paso 4 es "Crear orden de laboratorio". Al crearla pregunta si se imprime ahora o después (queda en Laboratorio, en "Por enviar").
 

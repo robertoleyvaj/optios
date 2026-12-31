@@ -28,6 +28,7 @@ type Datos = {
   venta: { id: string; folio: string; fecha: string; sucursal: string; items: string[]; dias: number }
   paciente: { id: string; nombre: string; telefono: string }
   anterior: Receta | null
+  abiertas: string[]   // garantías de esta venta que aún no se entregan
   orden: { folio: string; tipoMica: string; tratamiento: string; armazon: string; descripcionArmazon: string; altura: string } | null
 }
 
@@ -79,13 +80,14 @@ function Contenido() {
         sb.from('pacientes').select('id, nombre, apellido, telefono').eq('id', v.paciente_id).maybeSingle(),
         sb.from('recetas').select('*').eq('paciente_id', v.paciente_id).order('fecha', { ascending: false }).limit(1),
         sb.from('ordenes_lab').select(COLUMNAS_ORDEN_PUBLICAS).or(`venta_id.eq.${v.id},folio_venta.eq.${v.folio}`)
-          .order('created_at', { ascending: true }).limit(5),
+          .order('created_at', { ascending: true }).limit(20),
       ])
       if (!vivo) return
       const items = ((v.ventas_items ?? []) as { nombre: string }[]).map(i => i.nombre)
       const ant = (r.data?.[0] ?? null) as Record<string, unknown> | null
       const ordenes = (o.data ?? []) as unknown as Record<string, unknown>[]
       const orig = ordenes.find(x => !x.es_garantia) ?? ordenes[0] ?? null
+      const abiertas = ordenes.filter(x => x.es_garantia && x.estado !== 'entregado' && !x.archivado).map(x => s(x.folio))
       const micas = items.filter(esMica), filtros = items.filter(i => esFiltro(i) && !esMica(i))
       const armz = items.find(i => !esMica(i) && !esFiltro(i)) ?? ''
       const anterior: Receta | null = ant ? {
@@ -104,7 +106,7 @@ function Contenido() {
       setDatos({
         venta: { id: s(v.id), folio: s(v.folio), fecha: s(v.created_at), sucursal: s(v.sucursal), items, dias: Math.floor((Date.now() - new Date(s(v.created_at)).getTime()) / 86_400_000) },
         paciente: { id: s(v.paciente_id), nombre: p.data ? `${p.data.nombre ?? ''} ${p.data.apellido ?? ''}`.trim() : s(v.paciente_nombre), telefono: s(p.data?.telefono) },
-        anterior, orden,
+        anterior, orden, abiertas,
       })
       // La receta nueva arranca con el tipo de lente que ya usa y su DP/ADD
       const micaU = orden.tipoMica.toUpperCase()
@@ -146,6 +148,7 @@ function Contenido() {
   // ── Confirmar: receta + orden de laboratorio ──
   const confirmar = async () => {
     if (!datos || guardando) return
+    if (datos.abiertas.length && !confirm(`Esta venta ya tiene una garantía abierta (${datos.abiertas.join(', ')}). ¿Crear otra orden de todos modos?`)) return
     setGuardando(true)
     try {
       const sb = createClient()
@@ -249,6 +252,11 @@ function Contenido() {
           {paso === 1 && <>
             <h2 className="text-base font-semibold">Venta original</h2>
             <p className="text-[12.5px] text-zinc-500 mb-4">Revise que sea la venta correcta antes de continuar.</p>
+            {datos.abiertas.length > 0 && (
+              <p className="mb-4 text-[12.5px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                Esta venta ya tiene una garantía abierta: {datos.abiertas.join(', ')}. Revise en Laboratorio antes de crear otra.
+              </p>
+            )}
             {!vigente && (
               <p className="mb-4 text-[12.5px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                 Esta venta tiene {dias} días; el plazo de garantía es de {DIAS_GARANTIA} días.
